@@ -1,11 +1,13 @@
 import { Position, Rect } from "@/types/desktop";
 
 export const VIEWPORT_PADDING = 6;
+export const TOP_BAR_HEIGHT = 36;
 export const COLLISION_GAP = 12;
 
 /**
  * Clamps a rectangular desktop item inside the container boundaries.
- * Guarantees that the entire item (icon + label + padding) stays inside the viewport.
+ * Guarantees that the entire item (icon + label + padding) stays inside the viewport
+ * and below the top menu bar.
  */
 export function clampToBounds(
   x: number,
@@ -17,7 +19,7 @@ export function clampToBounds(
   padding = VIEWPORT_PADDING
 ): Position {
   const minX = padding;
-  const minY = padding;
+  const minY = padding + TOP_BAR_HEIGHT;
   const maxX = Math.max(minX, containerWidth - width - padding);
   const maxY = Math.max(minY, containerHeight - height - padding);
 

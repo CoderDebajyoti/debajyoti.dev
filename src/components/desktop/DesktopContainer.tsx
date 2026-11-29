@@ -7,6 +7,7 @@ import ContextMenu from "./ContextMenu";
 import InfoModal from "./InfoModal";
 import PlaceholderWindow from "./PlaceholderWindow";
 import Dock from "@/components/dock/Dock";
+import TopMenuBar from "@/components/menubar/TopMenuBar";
 import { useWindowManager } from "@/context/WindowManagerContext";
 import { clampToBounds, resolveNonOverlappingPosition, VIEWPORT_PADDING } from "@/utils/collision";
 
@@ -16,7 +17,7 @@ const STORAGE_KEY_COLOR = "debajyoti_portfolio_projects_color";
 function getDefaultPosition(): Position {
   if (typeof window === "undefined") return { x: 48, y: 48 };
   const isMobile = window.innerWidth < 640;
-  return isMobile ? { x: 24, y: 24 } : { x: 48, y: 48 };
+  return isMobile ? { x: 20, y: 48 } : { x: 48, y: 48 };
 }
 
 function getStoredPosition(): Position {
@@ -246,6 +247,9 @@ export default function DesktopContainer() {
         }
       }}
     >
+      {/* Step 4: Top OS-Style Menu Bar */}
+      <TopMenuBar />
+
       {/* Desktop items (Projects folder) */}
       <DesktopItem
         id="projects"

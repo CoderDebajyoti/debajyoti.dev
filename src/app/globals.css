@@ -1,15 +1,29 @@
 @import "tailwindcss";
 
+@variant dark (&:where(.dark, .dark *));
+
 :root {
   --bg-color: #fbfbfc;
   --dot-color: rgba(15, 23, 42, 0.16);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg-color: #0c0d10;
     --dot-color: rgba(255, 255, 255, 0.14);
   }
+}
+
+:root[data-theme="light"] {
+  --bg-color: #fbfbfc;
+  --dot-color: rgba(15, 23, 42, 0.16);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg-color: #0c0d10;
+  --dot-color: rgba(255, 255, 255, 0.14);
+  color-scheme: dark;
 }
 
 html,

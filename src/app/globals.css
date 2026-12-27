@@ -40,3 +40,53 @@ body {
   -webkit-user-select: none;
   user-select: none;
 }
+
+@keyframes mac-window-open {
+  from { opacity: 0; scale: .94; }
+  to { opacity: 1; scale: 1; }
+}
+@keyframes mac-dock-arrive {
+  from { opacity: 0; transform: translateY(26px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes mac-menu-arrive {
+  from { opacity: 0; translate: 0 -12px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes mac-icon-bounce {
+  0%, 100% { transform: translateY(0); }
+  25% { transform: translateY(-15px); }
+  52% { transform: translateY(0); }
+  72% { transform: translateY(-6px); }
+}
+@keyframes mac-popover {
+  from { opacity: 0; transform: translateY(-5px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.mac-desktop-window {
+  animation: mac-window-open 240ms cubic-bezier(.16, 1, .3, 1) both;
+}
+.mac-dock {
+  animation: mac-dock-arrive 550ms 120ms cubic-bezier(.16, 1, .3, 1) both;
+}
+.mac-menu-bar {
+  animation: mac-menu-arrive 400ms cubic-bezier(.16, 1, .3, 1) both;
+}
+.mac-icon-bounce {
+  animation: mac-icon-bounce 550ms cubic-bezier(.3, .7, .3, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mac-desktop-window, .mac-dock, .mac-menu-bar, .mac-icon-bounce {
+    animation: none !important;
+  }
+}
+:root.reduce-motion .mac-desktop-window,
+:root.reduce-motion .mac-dock,
+:root.reduce-motion .mac-menu-bar,
+:root.reduce-motion .mac-icon-bounce { animation: none !important; }
+
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

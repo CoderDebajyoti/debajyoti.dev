@@ -7,6 +7,7 @@ import { PortfolioIdentityIcon } from "./MenuBarIcons";
 import SystemStatus from "./SystemStatus";
 import ControlCenter from "./ControlCenter";
 import MenuDropdown, { MenuItemConfig } from "./MenuDropdown";
+import { useDeviceStatus } from "./useDeviceStatus";
 
 export default function TopMenuBar() {
   const {
@@ -27,12 +28,9 @@ export default function TopMenuBar() {
   // Control Center state
   const [isControlCenterOpen, setIsControlCenterOpen] = useState(false);
 
-  // Simulated system settings state
-  const [networkConnected, setNetworkConnected] = useState(true);
-  const [bluetoothEnabled, setBluetoothEnabled] = useState(true);
-  const [volumeLevel, setVolumeLevel] = useState(75);
+  const device = useDeviceStatus();
+  const [volumeLevel, setVolumeLevel] = useState(50);
   const [isMuted, setIsMuted] = useState(false);
-  const batteryLevel = 87;
 
   // Track active window controls availability
   const hasActiveWindow = activeAppId !== null && Boolean(windows[activeAppId]?.isOpen);
@@ -40,7 +38,7 @@ export default function TopMenuBar() {
   // Active application title in menu bar
   const activeAppName = activeAppId
     ? activeAppId.charAt(0).toUpperCase() + activeAppId.slice(1)
-    : "Portfolio";
+    : "Finder";
 
   const handleMenuClick = (
     menuName: string,
@@ -80,6 +78,11 @@ export default function TopMenuBar() {
       id: "open-settings",
       label: "System Settings",
       onClick: () => openApp("settings"),
+    },
+    {
+      id: "open-calculator",
+      label: "Calculator",
+      onClick: () => openApp("calculator"),
     },
     { id: "div-2", label: "", isDivider: true },
     {
@@ -158,7 +161,7 @@ export default function TopMenuBar() {
     <>
       <header
         aria-label="Top Menu Bar"
-        className="fixed top-0 left-0 right-0 h-7.5 sm:h-8 z-40 flex items-center justify-between px-2.5 sm:px-3 text-xs select-none border-b border-black/10 dark:border-white/10 bg-white/70 dark:bg-[#121216]/75 backdrop-blur-xl shadow-xs transition-colors"
+        className="mac-menu-bar fixed top-0 left-0 right-0 h-7.5 sm:h-8 z-40 flex items-center justify-between gap-2 px-2.5 sm:px-3 text-xs select-none border-b border-black/10 dark:border-white/10 bg-white/65 dark:bg-[#17171d]/75 backdrop-blur-2xl shadow-[0_1px_8px_rgba(0,0,0,0.06)] transition-colors"
       >
         {/* Left Side: System Identity & Menu Items */}
         <div className="flex items-center gap-1 sm:gap-2">
@@ -174,8 +177,7 @@ export default function TopMenuBar() {
                 : "hover:bg-black/5 dark:hover:bg-white/10"
             }`}
           >
-            <PortfolioIdentityIcon size={14} className="text-blue-500" />
-            <span className="tracking-tight">Debajyoti</span>
+            <PortfolioIdentityIcon size={17} />
           </button>
 
           {/* Active Application Title */}
@@ -228,10 +230,8 @@ export default function TopMenuBar() {
 
         {/* Right Side: System Status Area */}
         <SystemStatus
-          networkConnected={networkConnected}
-          bluetoothEnabled={bluetoothEnabled}
+          device={device}
           isMuted={isMuted}
-          batteryLevel={batteryLevel}
           isControlCenterOpen={isControlCenterOpen}
           onToggleControlCenter={() => {
             setIsControlCenterOpen((prev) => !prev);
@@ -270,10 +270,7 @@ export default function TopMenuBar() {
       <ControlCenter
         isOpen={isControlCenterOpen}
         onClose={() => setIsControlCenterOpen(false)}
-        networkConnected={networkConnected}
-        onToggleNetwork={() => setNetworkConnected((prev) => !prev)}
-        bluetoothEnabled={bluetoothEnabled}
-        onToggleBluetooth={() => setBluetoothEnabled((prev) => !prev)}
+        device={device}
         volumeLevel={volumeLevel}
         onVolumeChange={(val) => {
           setVolumeLevel(val);
@@ -281,7 +278,6 @@ export default function TopMenuBar() {
         }}
         isMuted={isMuted}
         onToggleMute={() => setIsMuted((prev) => !prev)}
-        batteryLevel={batteryLevel}
       />
     </>
   );

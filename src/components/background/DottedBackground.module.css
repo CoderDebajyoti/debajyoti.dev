@@ -1,18 +1,33 @@
 .dottedBackground {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  height: 100dvh;
-  background-color: var(--bg-color);
-  background-image:
-    radial-gradient(circle, var(--dot-color) 1.25px, transparent 1.25px),
-    radial-gradient(circle, var(--dot-color) 1.25px, transparent 1.25px);
-  background-size: 28px 28px;
-  background-position: 0 0, 14px 14px;
+  inset: 0;
+  background: #365690 url("/wallpapers/desktop.svg") center center / cover no-repeat;
   overflow: hidden;
   pointer-events: none;
   z-index: 0;
-  transition: background-color 0.25s ease;
 }
+
+.dottedBackground[data-wallpaper="plain"] { background-image: none; }
+.dottedBackground[data-wallpaper="gradient"] {
+  background-image: radial-gradient(ellipse at 18% 22%, #75a9e775, transparent 55%),
+    radial-gradient(ellipse at 82% 75%, #a985df65, transparent 55%),
+    linear-gradient(135deg, #6e9fce35, #976acb35);
+  background-size: cover;
+  background-position: center;
+}
+.dottedBackground::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #17214b25, transparent 25%, transparent 70%, #14234b25);
+}
+:global(.dark) .dottedBackground::after {
+  background: linear-gradient(180deg, #11132c55, #17153215 45%, #10172b66);
+}
+.dottedBackground[data-wallpaper="dots"] {
+  background: radial-gradient(circle, #8995aa 1px, transparent 1.5px) 0 0 / 28px 28px #e0e5ed;
+}
+.dottedBackground[data-wallpaper="gradient"] {
+  background: linear-gradient(135deg, #83b4e8, #ae8ad9);
+}
+.dottedBackground[data-wallpaper="plain"] { background: #d6dce7; }

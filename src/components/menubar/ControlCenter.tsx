@@ -1,215 +1,148 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTheme } from "@/context/ThemeContext";
-import {
-  WifiIcon,
-  BluetoothIcon,
-  VolumeIcon,
-  BatteryIcon,
-} from "./MenuBarIcons";
 import SunMoonSwitch from "@/components/theme/SunMoonSwitch";
+import { BatteryIcon, BluetoothIcon, VolumeIcon } from "./MenuBarIcons";
+import { NetworkGlyph } from "./SystemStatus";
+import type { DeviceStatus } from "./useDeviceStatus";
 
-interface ControlCenterProps {
+interface Props {
   isOpen: boolean;
   onClose: () => void;
-  networkConnected: boolean;
-  onToggleNetwork: () => void;
-  bluetoothEnabled: boolean;
-  onToggleBluetooth: () => void;
+  device: DeviceStatus;
   volumeLevel: number;
   onVolumeChange: (level: number) => void;
   isMuted: boolean;
   onToggleMute: () => void;
-  batteryLevel?: number;
 }
 
-export default function ControlCenter({
-  isOpen,
-  onClose,
-  networkConnected,
-  onToggleNetwork,
-  bluetoothEnabled,
-  onToggleBluetooth,
-  volumeLevel,
-  onVolumeChange,
-  isMuted,
-  onToggleMute,
-  batteryLevel = 87,
-}: ControlCenterProps) {
-  const panelRef = useRef<HTMLDivElement>(null);
+export default function ControlCenter({ isOpen, onClose, device, volumeLevel, onVolumeChange, isMuted, onToggleMute }: Props) {
+  const panel = useRef<HTMLDivElement>(null);
+  const audio = useRef<AudioContext | null>(null);
   const { themeMode, effectiveTheme } = useTheme();
+  const [deadline, setDeadline] = useState<number | null>(null);
+  const [remaining, setRemaining] = useState(25 * 60);
 
   useEffect(() => {
-    function handleClickOutside(e: MouseEvent | TouchEvent) {
-      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
-        onClose();
-      }
-    }
-
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    }
-
-    if (isOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-      document.addEventListener("touchstart", handleClickOutside);
-      document.addEventListener("keydown", handleKeyDown);
-    }
-
+    if (!isOpen) return;
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Element;
+      if (!panel.current?.contains(target) && !target.closest("[data-control-center-toggle]")) onClose();
+    };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
     return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("touchstart", handleClickOutside);
-      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
     };
   }, [isOpen, onClose]);
 
+  useEffect(() => {
+    if (deadline === null) return;
+    const timer = window.setInterval(() => {
+      const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setRemaining(seconds);
+      if (seconds === 0) setDeadline(null);
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [deadline]);
+
+  useEffect(() => () => { void audio.current?.close(); }, []);
+
+  async function previewSound() {
+    if (isMuted || volumeLevel === 0) return;
+    try {
+      const context = audio.current ?? new AudioContext();
+      audio.current = context;
+      await context.resume();
+      const gain = context.createGain();
+      const start = context.currentTime;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.001, volumeLevel / 100 * 0.15), start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.45);
+      gain.connect(context.destination);
+      const oscillator = context.createOscillator();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(660, start);
+      oscillator.frequency.setValueAtTime(880, start + 0.12);
+      oscillator.connect(gain);
+      oscillator.start(start);
+      oscillator.stop(start + 0.46);
+      oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
+    } catch {
+      // Audio output may be unavailable in the browser.
+    }
+  }
+
   if (!isOpen) return null;
-
+  const tile = "rounded-2xl border border-black/5 bg-black/[0.035] p-3 dark:border-white/10 dark:bg-white/[0.06]";
+  const timerText = String(Math.floor(remaining / 60)).padStart(2, "0") + ":" + String(remaining % 60).padStart(2, "0");
   return (
-    <div
-      ref={panelRef}
-      role="dialog"
-      aria-label="System Control Center"
-      className="fixed top-9 right-3 z-50 w-[300px] select-none rounded-2xl border border-black/10 dark:border-white/15 bg-white/85 dark:bg-[#18181c]/85 backdrop-blur-2xl shadow-2xl p-3.5 text-neutral-800 dark:text-neutral-200 animate-in fade-in zoom-in-95 duration-150"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-black/5 dark:border-white/10">
-        <span className="text-[11px] font-semibold tracking-wide uppercase text-neutral-500 dark:text-neutral-400">
-          Control Center
-        </span>
-        <button
-          type="button"
-          onClick={onClose}
-          className="text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 text-xs px-1"
-          aria-label="Close Control Center"
-        >
-          ✕
-        </button>
-      </div>
-
-      {/* Row 1: Network & Bluetooth Tiles */}
-      <div className="grid grid-cols-2 gap-2 mb-2.5">
-        {/* Network Tile */}
-        <button
-          type="button"
-          onClick={onToggleNetwork}
-          className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-            networkConnected
-              ? "bg-blue-500/10 border-blue-500/30 text-blue-700 dark:text-blue-300 dark:bg-blue-500/20"
-              : "bg-black/5 border-black/10 dark:bg-white/5 dark:border-white/10 opacity-70"
-          }`}
-        >
-          <div
-            className={`w-7 h-7 rounded-lg flex items-center justify-center ${
-              networkConnected
-                ? "bg-blue-500 text-white"
-                : "bg-neutral-300 dark:bg-neutral-700 text-neutral-600 dark:text-neutral-300"
-            }`}
-          >
-            <WifiIcon connected={networkConnected} size={15} />
-          </div>
-          <div className="flex flex-col min-w-0">
-            <span className="text-xs font-semibold leading-tight">Wi-Fi</span>
-            <span className="text-[10px] opacity-75 truncate">
-              {networkConnected ? "Connected" : "Disconnected"}
-            </span>
-          </div>
-        </button>
-
-        {/* Bluetooth Tile */}
-        <button
-          type="button"
-          onClick={onToggleBluetooth}
-          className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-            bluetoothEnabled
-              ? "bg-blue-500/10 border-blue-500/30 text-blue-700 dark:text-blue-300 dark:bg-blue-500/20"
-              : "bg-black/5 border-black/10 dark:bg-white/5 dark:border-white/10 opacity-70"
-          }`}
-        >
-          <div
-            className={`w-7 h-7 rounded-lg flex items-center justify-center ${
-              bluetoothEnabled
-                ? "bg-blue-500 text-white"
-                : "bg-neutral-300 dark:bg-neutral-700 text-neutral-600 dark:text-neutral-300"
-            }`}
-          >
-            <BluetoothIcon enabled={bluetoothEnabled} size={15} />
-          </div>
-          <div className="flex flex-col min-w-0">
-            <span className="text-xs font-semibold leading-tight">Bluetooth</span>
-            <span className="text-[10px] opacity-75">
-              {bluetoothEnabled ? "Active" : "Off"}
-            </span>
-          </div>
-        </button>
-      </div>
-
-      {/* Row 2: Theme Control with animated SunMoonSwitch */}
-      <div className="flex items-center justify-between p-2.5 rounded-xl border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] mb-2.5">
-        <div className="flex flex-col">
-          <span className="text-xs font-semibold leading-tight">Theme</span>
-          <span className="text-[10px] text-neutral-500 dark:text-neutral-400 capitalize mt-0.5">
-            {themeMode === "system"
-              ? `System (${effectiveTheme === "dark" ? "Dark" : "Light"})`
-              : effectiveTheme === "dark"
-              ? "Dark Mode"
-              : "Light Mode"}
-          </span>
+    <div ref={panel} role="dialog" aria-label="Control Center"
+      className="fixed right-3 top-10 z-[60] w-[min(340px,calc(100vw-24px))] max-h-[calc(100dvh-52px)] overflow-y-auto rounded-[24px] border border-black/10 bg-white/90 p-3.5 text-neutral-900 shadow-2xl backdrop-blur-2xl dark:border-white/15 dark:bg-[#202026]/95 dark:text-neutral-100">
+      <div className="mb-3 flex items-center justify-between px-1">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-neutral-500 dark:text-neutral-400">DebajyotiOS</p>
+          <h2 className="text-base font-semibold">Control Center</h2>
         </div>
-        <SunMoonSwitch size="sm" showTooltip={false} />
+        <button type="button" onClick={onClose} aria-label="Close Control Center" className="rounded-full bg-black/5 px-2.5 py-1 dark:bg-white/10">✕</button>
       </div>
-
-      {/* Row 3: Sound Control */}
-      <div className="p-2.5 rounded-xl border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] mb-2.5">
-        <div className="flex items-center justify-between mb-1.5">
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={onToggleMute}
-              className="text-neutral-600 dark:text-neutral-300 hover:text-blue-500 transition-colors cursor-pointer"
-              aria-label={isMuted ? "Unmute" : "Mute"}
-            >
-              <VolumeIcon muted={isMuted} size={15} />
-            </button>
-            <span className="text-xs font-semibold">Sound</span>
-          </div>
-          <span className="text-[10px] text-neutral-500 dark:text-neutral-400">
-            {isMuted ? "Muted" : `${volumeLevel}%`}
-          </span>
+      <div className="grid grid-cols-2 gap-2">
+        <div className={tile}>
+          <span className={device.online ? "text-blue-500" : "text-neutral-400"}><NetworkGlyph /></span>
+          <p className="mt-1 text-sm font-semibold">Network</p>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">{device.online === null ? "Loading" : device.online ? "Browser online" : "Browser offline"}</p>
+          {device.online && device.connectionType && <p className="text-[11px] text-neutral-500">Estimated: {device.connectionType}</p>}
         </div>
-        <input
-          type="range"
-          min="0"
-          max="100"
-          value={isMuted ? 0 : volumeLevel}
-          onChange={(e) => {
-            if (isMuted) onToggleMute();
-            onVolumeChange(Number(e.target.value));
-          }}
-          className="w-full accent-blue-500 cursor-pointer h-1.5 bg-black/10 dark:bg-white/20 rounded-lg appearance-none"
-          aria-label="Simulated sound volume"
-        />
+        <div className={tile}>
+          <BluetoothIcon size={17} className="text-neutral-500" />
+          <p className="mt-1 text-sm font-semibold">Bluetooth</p>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">Status unavailable</p>
+        </div>
+        <div className={tile}>
+          <BatteryIcon level={device.battery?.level ?? 0} size={22} />
+          <p className="mt-1 text-sm font-semibold">Battery</p>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">{device.battery ? `${device.battery.level}% · ${device.battery.charging ? "Charging" : "On battery"}` : "Unavailable"}</p>
+        </div>
+        <div className={tile}>
+          <p className="text-sm font-semibold">Appearance</p>
+          <p className="mb-1 text-xs capitalize text-neutral-500 dark:text-neutral-400">{themeMode === "system" ? `System · ${effectiveTheme}` : effectiveTheme}</p>
+          <SunMoonSwitch size="sm" showTooltip={false} />
+        </div>
       </div>
-
-      {/* Row 4: Simulated Battery Status */}
-      <div className="flex items-center justify-between p-2.5 rounded-xl border border-black/5 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03]">
-        <div className="flex items-center gap-2">
-          <BatteryIcon level={batteryLevel} size={20} />
-          <span className="text-xs font-semibold">Battery</span>
+      <div className={`${tile} mt-2`}>
+        <div className="mb-2 flex items-center justify-between">
+          <button type="button" onClick={onToggleMute} aria-label={isMuted ? "Unmute portfolio sounds" : "Mute portfolio sounds"} className="flex items-center gap-2 text-sm font-semibold">
+            <VolumeIcon muted={isMuted} size={17} /> Portfolio sound
+          </button>
+          <span className="text-xs tabular-nums">{isMuted ? "Muted" : `${volumeLevel}%`}</span>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="w-16 h-2 rounded-full bg-black/10 dark:bg-white/20 overflow-hidden">
-            <div
-              className="h-full bg-emerald-500 rounded-full transition-all duration-300"
-              style={{ width: `${batteryLevel}%` }}
-            />
+        <input type="range" min="0" max="100" value={isMuted ? 0 : volumeLevel} aria-label="Portfolio sound volume"
+          onChange={(event) => onVolumeChange(Number(event.target.value))} className="w-full accent-blue-500" />
+        <button type="button" disabled={isMuted || volumeLevel === 0} onClick={() => void previewSound()}
+          className="mt-1 text-xs font-medium text-blue-600 disabled:opacity-40 dark:text-blue-400">Play test chime</button>
+        <p className="mt-1 text-[10px] text-neutral-500">Controls this portfolio’s chime. Device volume is managed by your OS.</p>
+      </div>
+      <div className={`${tile} mt-2`}>
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm font-semibold">Focus timer</p>
+            <p className="text-xl font-light tabular-nums">{timerText}</p>
           </div>
-          <span className="text-[11px] font-medium text-neutral-600 dark:text-neutral-300 min-w-[28px] text-right">
-            {batteryLevel}%
-          </span>
+          <div className="flex gap-1">
+            <button type="button" onClick={() => {
+              if (deadline !== null) setDeadline(null);
+              else {
+                const seconds = remaining || 25 * 60;
+                setRemaining(seconds);
+                setDeadline(Date.now() + seconds * 1000);
+              }
+            }} className="rounded-lg bg-blue-500 px-2.5 py-1.5 text-xs font-semibold text-white">{deadline !== null ? "Pause" : "Start"}</button>
+            <button type="button" onClick={() => { setDeadline(null); setRemaining(25 * 60); }}
+              className="rounded-lg bg-black/5 px-2 py-1.5 text-xs dark:bg-white/10">Reset</button>
+          </div>
         </div>
       </div>
     </div>

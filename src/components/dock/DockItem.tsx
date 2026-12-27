@@ -23,6 +23,7 @@ interface DockItemProps {
 export default function DockItem({
   app,
   isRunning,
+  isMinimized,
   folderColor = "blue",
   scale,
   isDraggingCurrent,
@@ -35,6 +36,16 @@ export default function DockItem({
 }: DockItemProps) {
   const itemRef = useRef<HTMLDivElement>(null);
   const [showTooltip, setShowTooltip] = useState(false);
+  const [bounceKey, setBounceKey] = useState(0);
+  const [bouncing, setBouncing] = useState(false);
+
+  const launch = () => {
+    if (!isRunning || isMinimized) {
+      setBounceKey((key) => key + 1);
+      setBouncing(true);
+    }
+    onClick();
+  };
 
   // Pointer drag state
   const dragRef = useRef<{
@@ -111,7 +122,7 @@ export default function DockItem({
       onDragEnd();
     } else {
       // Intentional click/tap
-      onClick();
+      launch();
     }
   };
 
@@ -138,6 +149,13 @@ export default function DockItem({
       role="button"
       tabIndex={0}
       aria-label={`${app.name} application`}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          e.stopPropagation();
+          launch();
+        }
+      }}
       className={`relative flex flex-col items-center justify-end select-none transition-transform will-change-transform ${
         isDraggingCurrent ? "opacity-60 cursor-grabbing" : "cursor-pointer"
       } ${isDragTarget ? "translate-x-2" : ""}`}
@@ -170,7 +188,8 @@ export default function DockItem({
       )}
 
       {/* App Icon */}
-      <div className="flex items-center justify-center pointer-events-none">
+      <div key={bounceKey} className={`flex items-center justify-center pointer-events-none ${bouncing ? "mac-icon-bounce" : ""}`}
+        onAnimationEnd={() => setBouncing(false)}>
         <RenderDockIcon id={app.id} size={baseSize} folderColor={folderColor} />
       </div>
 

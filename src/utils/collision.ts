@@ -3,6 +3,18 @@ import { Position, Rect } from "@/types/desktop";
 export const VIEWPORT_PADDING = 6;
 export const TOP_BAR_HEIGHT = 36;
 export const COLLISION_GAP = 12;
+export const DESKTOP_RIGHT_INSET = 20;
+export const DESKTOP_BOTTOM_INSET = 76;
+
+export function snapDesktopPosition(
+  position: Position, width: number, height: number, containerWidth: number, containerHeight: number
+): Position {
+  const right = Math.max(VIEWPORT_PADDING, containerWidth - width - DESKTOP_RIGHT_INSET);
+  const column = Math.max(0, Math.round((right - position.x) / (width + 16)));
+  const row = Math.max(0, Math.round((position.y - 48) / (height + 8)));
+  return clampToBounds(right - column * (width + 16), 48 + row * (height + 8),
+    width, height, containerWidth, containerHeight);
+}
 
 /**
  * Clamps a rectangular desktop item inside the container boundaries.
@@ -21,7 +33,7 @@ export function clampToBounds(
   const minX = padding;
   const minY = padding + TOP_BAR_HEIGHT;
   const maxX = Math.max(minX, containerWidth - width - padding);
-  const maxY = Math.max(minY, containerHeight - height - padding);
+  const maxY = Math.max(minY, containerHeight - height - DESKTOP_BOTTOM_INSET);
 
   return {
     x: Math.min(Math.max(x, minX), maxX),

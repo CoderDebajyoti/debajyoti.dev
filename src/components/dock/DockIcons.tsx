@@ -258,6 +258,20 @@ export function TrashIcon({ size = 48, className = "" }: AppIconProps) {
   );
 }
 
+export function CalculatorIcon({ size = 48, className = "" }: AppIconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" className={className} aria-hidden="true">
+      <rect x="2" y="2" width="44" height="44" rx="10" fill="#28282b" />
+      <rect x="7" y="7" width="34" height="9" rx="3" fill="#454548" />
+      {[0, 1, 2].map((row) =>
+        [0, 1, 2, 3].map((col) => (
+          <rect key={`${row}-${col}`} x={7 + col * 8.8} y={19 + row * 8} width="6.5" height="6.5" rx="3.25" fill={col === 3 ? "#ff9f0a" : "#a5a5aa"} />
+        ))
+      )}
+    </svg>
+  );
+}
+
 export function ProjectsDockIcon({
   size = 48,
   className = "",
@@ -289,6 +303,8 @@ export function RenderDockIcon({
       return <FinderIcon size={size} className={className} />;
     case "calendar":
       return <CalendarIcon size={size} className={className} />;
+    case "calculator":
+      return <CalculatorIcon size={size} className={className} />;
     case "settings":
       return <SettingsIcon size={size} className={className} />;
     case "trash":

@@ -1,0 +1,42 @@
+.main { flex: 1; min-width: 0; overflow: auto; padding: 26px clamp(15px, 4vw, 38px); }
+.main h1 { font-size: 25px; font-weight: 650; letter-spacing: -.025em; margin-bottom: 5px; }
+.main p { font-size: 13px; opacity: .7; margin-bottom: 20px; }
+.symbol { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; background: #468ae9; color: white; font-size: 16px; }
+.symbol1 { background: #9565d5; }
+.symbol2 { background: #64758b; }
+.symbol3 { background: #e75b52; }
+.symbol4 { background: #4a9ee6; }
+.appearances { display: flex; flex-wrap: wrap; gap: 12px; }
+.choice, .wallpaperChoice { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 12px; cursor: pointer; }
+.preview, .swatch { display: block; width: clamp(76px, 11vw, 130px); height: clamp(52px, 8vw, 86px); border-radius: 8px; border: 1px solid #8885; }
+.preview { position: relative; overflow: hidden; background: #e2e5ed; }
+.preview i { position: absolute; display: block; }
+.preview i:nth-child(1) { inset: 8% 10% 20%; background: #fff; border-radius: 4px; box-shadow: 0 2px 5px #0003; }
+.preview i:nth-child(2) { top: 8%; left: 10%; width: 24%; height: 72%; border-radius: 4px 0 0 4px; background: #d4d9e4; }
+.preview i:nth-child(3) { top: 14%; left: 41%; width: 40%; height: 5%; background: #91a4c2; border-radius: 3px; }
+.dark { background: #343541; }
+.dark i:nth-child(1) { background: #25252b; }
+.dark i:nth-child(2) { background: #393a48; }
+.system { background: linear-gradient(90deg, #e2e5ed 50%, #343541 50%); }
+.choice[aria-pressed="true"] .preview, .wallpaperChoice[aria-pressed="true"] .swatch { outline: 2px solid #3488f5; outline-offset: 2px; }
+.swatch.dots { background: radial-gradient(circle, #8795ac 1px, transparent 1.5px) 0 0 / 12px 12px #e0e5ed; }
+.swatch.gradient { background: linear-gradient(135deg, #83b4e8, #ae8ad9); }
+.swatch.plain { background: #d6dce7; }
+.swatch.mac { background: url("/wallpapers/desktop.svg") center / cover; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 14px; border-radius: 10px; border: 1px solid #8883; background: #8881; cursor: pointer; }
+.row span { display: flex; flex-direction: column; gap: 3px; }
+.row strong { font-size: 13px; font-weight: 600; }
+.row small { font-size: 12px; opacity: .7; }
+.switch { appearance: none; width: 34px; height: 20px; flex-shrink: 0; border-radius: 20px; background: #8887; position: relative; cursor: pointer; }
+.switch::after { content: ""; width: 16px; height: 16px; position: absolute; top: 2px; left: 2px; background: white; border-radius: 50%; box-shadow: 0 1px 2px #0003; transition: transform .15s; }
+.switch:checked { background: #3488f5; }
+.switch:checked::after { transform: translateX(14px); }
+.main .saved { margin-top: 26px; font-size: 11px; }
+.mobileSelect { display: none; }
+.shortcutList { border: 1px solid #8883; border-radius: 10px; overflow: hidden; }
+.shortcutList div { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; font-size: 12px; }
+.shortcutList div + div { border-top: 1px solid #8883; }
+.shortcutList kbd { padding: 3px 6px; border-radius: 4px; background: #8882; font-size: 11px; }
+@media (max-width: 600px) {
+  .mobileSelect { display: block; margin-bottom: 14px; border: 1px solid #8885; border-radius: 6px; padding: 5px; background: transparent; color: inherit; }
+}

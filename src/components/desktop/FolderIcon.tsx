@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId } from "react";
 import { FolderColor } from "@/types/desktop";
 
 interface FolderTheme {
@@ -73,8 +73,9 @@ export default function FolderIcon({
   size = 80,
 }: FolderIconProps) {
   const palette = FOLDER_PALETTES[color] || FOLDER_PALETTES.blue;
-  const gradientId = `folder-grad-${color}`;
-  const backGradientId = `folder-back-grad-${color}`;
+  const instanceId = useId();
+  const gradientId = `folder-grad-${instanceId}`;
+  const backGradientId = `folder-back-grad-${instanceId}`;
 
   return (
     <svg
@@ -84,7 +85,7 @@ export default function FolderIcon({
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={`transition-colors duration-200 select-none ${className}`}
-      style={{ filter: "drop-shadow(0 6px 12px rgba(0, 0, 0, 0.14))" }}
+      style={{ filter: "drop-shadow(0 2px 3px rgba(0, 0, 0, 0.16))" }}
     >
       <defs>
         {/* Back tab subtle vertical gradient */}

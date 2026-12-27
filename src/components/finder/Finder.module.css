@@ -1,0 +1,107 @@
+.window {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(850px, calc(100vw - 24px));
+  height: min(550px, calc(100dvh - 110px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 20px 55px #0004, 0 3px 12px #0002;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --surface: #fff;
+  --sidebar: #e9edf4;
+  --toolbar: #f6f6f8;
+  --text: #25252a;
+  --muted: #70717b;
+  --border: #0000001c;
+  --hover: #0000000b;
+  --selected: #cbdcf5;
+}
+:global(.dark) .window {
+  --surface: #252529;
+  --sidebar: #30313b;
+  --toolbar: #303036;
+  --text: #f0f0f4;
+  --muted: #a1a1ac;
+  --border: #ffffff22;
+  --hover: #ffffff12;
+  --selected: #354e70;
+}
+.maximized { inset: 32px 8px 68px; transform: none; width: auto; height: auto; }
+.titlebar {
+  height: 36px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  background: var(--toolbar);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.lights { position: absolute; left: 13px; display: flex; gap: 7px; }
+.lights button { width: 12px; height: 12px; border-radius: 50%; cursor: pointer; }
+.lights button:nth-child(1) { background: #ff5f57; }
+.lights button:nth-child(2) { background: #febc2e; }
+.lights button:nth-child(3) { background: #28c840; }
+.layout { display: flex; flex: 1; min-height: 0; }
+.sidebar { width: 155px; flex-shrink: 0; background: var(--sidebar); border-right: 1px solid var(--border); padding: 15px 8px; overflow: auto; }
+.sidebar h3 { padding: 0 8px; margin: 10px 0 5px; font-size: 11px; font-weight: 650; color: var(--muted); }
+.sidebar button { width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; font-size: 13px; text-align: left; cursor: pointer; }
+.sidebar button:hover, .group button:hover, .commandBar button:hover { background: var(--hover); }
+.sidebar .active { background: var(--selected); font-weight: 600; }
+.sideIcon { color: #3889ed; display: inline-flex; }
+.main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.toolbar { display: flex; align-items: center; gap: 9px; padding: 9px 12px; background: var(--toolbar); border-bottom: 1px solid var(--border); }
+.toolbar strong { flex: 1; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+.group { display: flex; padding: 2px; border-radius: 7px; background: var(--hover); }
+.group button { width: 28px; height: 23px; border-radius: 5px; font-size: 17px; cursor: pointer; line-height: 1; }
+.group button:disabled { opacity: .3; cursor: default; }
+.group button[aria-pressed="true"] { background: var(--surface); box-shadow: 0 1px 3px #0002; }
+.toolbar input { width: min(145px, 25%); min-width: 55px; border: 1px solid var(--border); border-radius: 7px; padding: 4px 7px; font-size: 12px; background: var(--surface); color: var(--text); }
+.commandBar { display: flex; align-items: center; gap: 5px; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+.commandBar button, .commandBar select { font-size: 11px; border-radius: 5px; padding: 4px 6px; cursor: pointer; }
+.commandBar select { margin-left: auto; background: var(--toolbar); color: var(--text); max-width: 110px; }
+.content { flex: 1; min-height: 0; overflow: auto; }
+.iconGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); align-content: start; gap: 14px 5px; padding: 17px 10px; }
+.item { cursor: default; min-width: 0; color: var(--text); }
+.iconGrid .item { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 5px 2px; border-radius: 7px; font-size: 12px; }
+.iconGrid .item span { max-width: 100%; overflow-wrap: anywhere; padding: 1px 4px; border-radius: 4px; }
+.iconGrid .selected span { background: #287be7; color: white; }
+.listHeader, .list .item { display: grid; grid-template-columns: 25px minmax(0, 1fr) 100px; align-items: center; gap: 6px; padding: 5px 10px; width: 100%; text-align: left; font-size: 12px; }
+.listHeader { grid-template-columns: minmax(0, 1fr) 100px; color: var(--muted); border-bottom: 1px solid var(--border); font-weight: 600; }
+.list .item:nth-child(odd) { background: var(--hover); }
+.list .selected { background: var(--selected) !important; }
+.list .item span, .list .item small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list small { color: var(--muted); }
+.empty { display: grid; place-items: center; min-height: 130px; padding: 20px; text-align: center; color: var(--muted); font-size: 13px; }
+.status { padding: 6px 12px; border-top: 1px solid var(--border); text-align: center; font-size: 11px; color: var(--muted); }
+.info { display: flex; flex-direction: column; gap: 3px; padding: 10px 14px; border-top: 1px solid var(--border); font-size: 12px; overflow-wrap: anywhere; }
+.info span { color: var(--muted); }
+.overlay { position: absolute; inset: 36px 0 0; background: #0005; display: grid; place-items: center; padding: 8px; z-index: 2; }
+.editor { width: min(330px, 100%); max-height: 100%; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 13px; padding: 16px; box-shadow: 0 10px 30px #0004; display: flex; flex-direction: column; gap: 9px; }
+.editor h2 { font-size: 16px; font-weight: 650; }
+.editor label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); }
+.editor input, .editor textarea { border: 1px solid var(--border); background: var(--toolbar); color: var(--text); border-radius: 6px; padding: 6px; font-size: 13px; }
+.actions { display: flex; justify-content: flex-end; gap: 6px; }
+.actions button { border-radius: 6px; padding: 6px 10px; background: var(--hover); font-size: 12px; cursor: pointer; }
+.actions button:last-child { background: #347ff0; color: white; }
+.error, .editor p { font-size: 11px; color: #e34d58; }
+.error { position: absolute; bottom: 3px; left: 10px; background: var(--surface); }
+@media (max-width: 600px) {
+  .sidebar { display: none; }
+  .toolbar { gap: 4px; padding: 8px 5px; }
+  .group button { width: 23px; }
+  .commandBar { padding: 5px 3px; gap: 1px; }
+  .commandBar button { padding: 4px 3px; }
+}

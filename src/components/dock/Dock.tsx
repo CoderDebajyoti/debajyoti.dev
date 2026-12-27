@@ -5,12 +5,14 @@ import { useWindowManager } from "@/context/WindowManagerContext";
 import DockItem from "./DockItem";
 import DockSeparator from "./DockSeparator";
 import { FolderColor } from "@/types/desktop";
+import { usePreferences } from "@/context/Preferences";
 
 interface DockProps {
   projectsColor?: FolderColor;
 }
 
 export default function Dock({ projectsColor = "blue" }: DockProps) {
+  const { preferences } = usePreferences();
   const {
     finderApp,
     trashApp,
@@ -30,7 +32,7 @@ export default function Dock({ projectsColor = "blue" }: DockProps) {
 
   // Compute magnification curve inside pointer event handler (avoid accessing refs during render)
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (draggingAppId) return;
+    if (draggingAppId || !preferences.magnification || preferences.reduceMotion) return;
 
     const mouseX = e.clientX;
     const items = e.currentTarget.querySelectorAll("[data-dock-item-id]");
@@ -110,7 +112,7 @@ export default function Dock({ projectsColor = "blue" }: DockProps) {
     <nav
       ref={dockRef}
       aria-label="Desktop Dock"
-      className="fixed bottom-3 sm:bottom-4.5 left-1/2 -translate-x-1/2 z-40 select-none flex items-end gap-1.5 sm:gap-2 px-3 py-1.5 sm:py-2 rounded-2xl border border-black/10 dark:border-white/15 bg-white/70 dark:bg-[#16161a]/75 backdrop-blur-2xl shadow-[0_12px_32px_rgba(0,0,0,0.12)] dark:shadow-[0_16px_36px_rgba(0,0,0,0.45)] transition-[padding,gap] duration-200"
+      className="mac-dock fixed bottom-3 sm:bottom-4.5 left-1/2 -translate-x-1/2 z-40 select-none flex items-end gap-1.5 sm:gap-2 px-3 py-1.5 sm:py-2 rounded-2xl border border-white/35 bg-white/30 dark:bg-[#16161a]/55 backdrop-blur-2xl shadow-[0_12px_32px_rgba(0,0,0,0.22)] transition-[padding,gap] duration-200"
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
     >
@@ -120,7 +122,7 @@ export default function Dock({ projectsColor = "blue" }: DockProps) {
           app={finderApp}
           isRunning={Boolean(windows[finderApp.id]?.isOpen)}
           isMinimized={Boolean(windows[finderApp.id]?.isMinimized)}
-          scale={itemScales[finderApp.id] || 1}
+          scale={preferences.magnification && !preferences.reduceMotion ? itemScales[finderApp.id] || 1 : 1}
           isDraggingCurrent={false}
           isDragTarget={false}
           canDrag={false}
@@ -137,7 +139,7 @@ export default function Dock({ projectsColor = "blue" }: DockProps) {
         const isMinimized = Boolean(windows[app.id]?.isMinimized);
         const isDraggingCurrent = draggingAppId === app.id;
         const isDragTarget = dragTargetAppId === app.id;
-        const scale = itemScales[app.id] || 1;
+        const scale = preferences.magnification && !preferences.reduceMotion ? itemScales[app.id] || 1 : 1;
 
         return (
           <div
@@ -167,7 +169,7 @@ export default function Dock({ projectsColor = "blue" }: DockProps) {
       {runningUnpinnedApps.map((app) => {
         const isRunning = Boolean(windows[app.id]?.isOpen);
         const isMinimized = Boolean(windows[app.id]?.isMinimized);
-        const scale = itemScales[app.id] || 1;
+        const scale = preferences.magnification && !preferences.reduceMotion ? itemScales[app.id] || 1 : 1;
 
         return (
           <div key={app.id} data-dock-item-id={app.id}>
@@ -198,7 +200,7 @@ export default function Dock({ projectsColor = "blue" }: DockProps) {
           app={trashApp}
           isRunning={Boolean(windows[trashApp.id]?.isOpen)}
           isMinimized={Boolean(windows[trashApp.id]?.isMinimized)}
-          scale={itemScales[trashApp.id] || 1}
+          scale={preferences.magnification && !preferences.reduceMotion ? itemScales[trashApp.id] || 1 : 1}
           isDraggingCurrent={false}
           isDragTarget={false}
           canDrag={false}

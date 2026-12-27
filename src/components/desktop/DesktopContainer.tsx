@@ -5,19 +5,23 @@ import { DesktopItemData, FolderColor, Position, Rect } from "@/types/desktop";
 import DesktopItem, { ITEM_WIDTH, ITEM_HEIGHT } from "./DesktopItem";
 import ContextMenu from "./ContextMenu";
 import InfoModal from "./InfoModal";
-import PlaceholderWindow from "./PlaceholderWindow";
+import Calculator from "@/components/calculator/Calculator";
+import Calendar from "@/components/calendar/Calendar";
+import Finder from "@/components/finder/Finder";
+import Settings from "@/components/settings/Settings";
+import DesktopMenu from "./DesktopMenu";
+import { shortcuts } from "./desktopShortcuts";
 import Dock from "@/components/dock/Dock";
 import TopMenuBar from "@/components/menubar/TopMenuBar";
 import { useWindowManager } from "@/context/WindowManagerContext";
-import { clampToBounds, resolveNonOverlappingPosition, VIEWPORT_PADDING } from "@/utils/collision";
+import { clampToBounds, DESKTOP_RIGHT_INSET, resolveNonOverlappingPosition, VIEWPORT_PADDING } from "@/utils/collision";
 
 const STORAGE_KEY_POS = "debajyoti_portfolio_projects_pos";
 const STORAGE_KEY_COLOR = "debajyoti_portfolio_projects_color";
 
 function getDefaultPosition(): Position {
   if (typeof window === "undefined") return { x: 48, y: 48 };
-  const isMobile = window.innerWidth < 640;
-  return isMobile ? { x: 20, y: 48 } : { x: 48, y: 48 };
+  return { x: Math.max(VIEWPORT_PADDING, window.innerWidth - ITEM_WIDTH - DESKTOP_RIGHT_INSET), y: 48 };
 }
 
 function getStoredPosition(): Position {
@@ -73,13 +77,7 @@ const emptySubscribe = () => () => {};
 export default function DesktopContainer() {
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const {
-    windows,
-    openApp,
-    closeApp,
-    minimizeApp,
-    toggleMaximizeApp,
-  } = useWindowManager();
+  const { openApp } = useWindowManager();
 
   const isHydrated = useSyncExternalStore(
     emptySubscribe,
@@ -106,17 +104,38 @@ export default function DesktopContainer() {
 
   // Get Info modal state
   const [isInfoOpen, setIsInfoOpen] = useState(false);
+  const [desktopMenu, setDesktopMenu] = useState<Position | null>(null);
+
+  useEffect(() => {
+    function handleShortcut(event: KeyboardEvent) {
+      if (!(event.metaKey || event.ctrlKey) || event.repeat) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable=true]")) return;
+      const app = event.altKey && !event.shiftKey ? shortcuts.find((s) => event.code === "Key" + s.key)?.app : undefined;
+      if (app || (!event.altKey && !event.shiftKey && event.key === ",")) {
+        event.preventDefault();
+        setDesktopMenu(null);
+        openApp(app ?? "settings");
+      }
+    }
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, [openApp]);
 
   // Handle window resize — safely clamp folder inside container viewport
   useEffect(() => {
+    let previousWidth = window.innerWidth;
     function handleResize() {
+      const oldWidth = previousWidth;
       const containerEl = containerRef.current;
       const containerWidth = containerEl ? containerEl.clientWidth : window.innerWidth;
       const containerHeight = containerEl ? containerEl.clientHeight : window.innerHeight;
 
       setProjectsPosition((prev) =>
         clampToBounds(
-          prev.x,
+          oldWidth - prev.x - ITEM_WIDTH <= DESKTOP_RIGHT_INSET + 2
+            ? containerWidth - ITEM_WIDTH - DESKTOP_RIGHT_INSET
+            : prev.x,
           prev.y,
           ITEM_WIDTH,
           ITEM_HEIGHT,
@@ -125,6 +144,7 @@ export default function DesktopContainer() {
           VIEWPORT_PADDING
         )
       );
+      previousWidth = containerWidth;
     }
 
     window.addEventListener("resize", handleResize);
@@ -215,6 +235,7 @@ export default function DesktopContainer() {
 
   // Open context menu
   const handleContextMenuOpen = useCallback((x: number, y: number) => {
+    setDesktopMenu(null);
     setContextMenu({
       isOpen: true,
       x,
@@ -229,6 +250,7 @@ export default function DesktopContainer() {
   // Background click deselects active desktop items
   const handleBackgroundClick = () => {
     setSelectedId(null);
+    setDesktopMenu(null);
     if (contextMenu.isOpen) {
       handleContextMenuClose();
     }
@@ -241,14 +263,24 @@ export default function DesktopContainer() {
       ref={containerRef}
       className="absolute inset-0 w-full h-full overflow-hidden select-none z-10"
       onClick={handleBackgroundClick}
-      onContextMenu={() => {
-        if (contextMenu.isOpen) {
-          handleContextMenuClose();
-        }
+      onContextMenu={(event) => {
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
+        handleContextMenuClose();
+        setDesktopMenu({ x: event.clientX, y: event.clientY });
       }}
     >
       {/* Step 4: Top OS-Style Menu Bar */}
       <TopMenuBar />
+      <Calculator />
+      <Calendar />
+      <Finder id="finder" />
+      <Finder id="projects" />
+      <Finder id="trash" />
+      <Settings />
+      {desktopMenu && <DesktopMenu position={desktopMenu} onClose={() => setDesktopMenu(null)}
+        onOpen={(app) => { openApp(app); setDesktopMenu(null); }}
+        onReset={() => { handleResetPosition(); setDesktopMenu(null); }} />}
 
       {/* Desktop items (Projects folder) */}
       <DesktopItem
@@ -284,76 +316,6 @@ export default function DesktopContainer() {
         color={projectsColor}
       />
 
-      {/* Projects Window State */}
-      {windows.projects?.isOpen && (
-        <PlaceholderWindow
-          id="projects"
-          title="Projects"
-          isOpen={windows.projects.isOpen}
-          isMinimized={windows.projects.isMinimized}
-          isMaximized={windows.projects.isMaximized}
-          onClose={() => closeApp("projects")}
-          onMinimize={() => minimizeApp("projects")}
-          onToggleMaximize={() => toggleMaximizeApp("projects")}
-          color={projectsColor}
-        />
-      )}
-
-      {/* Finder Window State */}
-      {windows.finder?.isOpen && (
-        <PlaceholderWindow
-          id="finder"
-          title="Finder"
-          isOpen={windows.finder.isOpen}
-          isMinimized={windows.finder.isMinimized}
-          isMaximized={windows.finder.isMaximized}
-          onClose={() => closeApp("finder")}
-          onMinimize={() => minimizeApp("finder")}
-          onToggleMaximize={() => toggleMaximizeApp("finder")}
-        />
-      )}
-
-      {/* Calendar Window State */}
-      {windows.calendar?.isOpen && (
-        <PlaceholderWindow
-          id="calendar"
-          title="Calendar"
-          isOpen={windows.calendar.isOpen}
-          isMinimized={windows.calendar.isMinimized}
-          isMaximized={windows.calendar.isMaximized}
-          onClose={() => closeApp("calendar")}
-          onMinimize={() => minimizeApp("calendar")}
-          onToggleMaximize={() => toggleMaximizeApp("calendar")}
-        />
-      )}
-
-      {/* Settings Window State */}
-      {windows.settings?.isOpen && (
-        <PlaceholderWindow
-          id="settings"
-          title="Settings"
-          isOpen={windows.settings.isOpen}
-          isMinimized={windows.settings.isMinimized}
-          isMaximized={windows.settings.isMaximized}
-          onClose={() => closeApp("settings")}
-          onMinimize={() => minimizeApp("settings")}
-          onToggleMaximize={() => toggleMaximizeApp("settings")}
-        />
-      )}
-
-      {/* Trash Window State */}
-      {windows.trash?.isOpen && (
-        <PlaceholderWindow
-          id="trash"
-          title="Trash"
-          isOpen={windows.trash.isOpen}
-          isMinimized={windows.trash.isMinimized}
-          isMaximized={windows.trash.isMaximized}
-          onClose={() => closeApp("trash")}
-          onMinimize={() => minimizeApp("trash")}
-          onToggleMaximize={() => toggleMaximizeApp("trash")}
-        />
-      )}
 
       {/* Step 3: Mac-Inspired Translucent Dock */}
       <Dock projectsColor={projectsColor} />

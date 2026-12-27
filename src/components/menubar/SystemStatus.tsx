@@ -1,96 +1,55 @@
 "use client";
 
-import React from "react";
 import Clock from "./Clock";
-import {
-  WifiIcon,
-  BluetoothIcon,
-  VolumeIcon,
-  BatteryIcon,
-  ControlCenterIcon,
-} from "./MenuBarIcons";
-import SunMoonSwitch from "@/components/theme/SunMoonSwitch";
+import { BatteryIcon, ControlCenterIcon, VolumeIcon } from "./MenuBarIcons";
+import type { DeviceStatus } from "./useDeviceStatus";
 
-interface SystemStatusProps {
-  networkConnected: boolean;
-  bluetoothEnabled: boolean;
+interface Props {
+  device: DeviceStatus;
   isMuted: boolean;
-  batteryLevel: number;
   isControlCenterOpen: boolean;
   onToggleControlCenter: () => void;
 }
 
-export default function SystemStatus({
-  networkConnected,
-  bluetoothEnabled,
-  isMuted,
-  batteryLevel,
-  isControlCenterOpen,
-  onToggleControlCenter,
-}: SystemStatusProps) {
+export function NetworkGlyph() {
   return (
-    <div className="flex items-center gap-2 sm:gap-3 text-neutral-700 dark:text-neutral-200">
-      {/* Network / Wi-Fi indicator */}
-      <div
-        className="flex items-center"
-        title={networkConnected ? "Wi-Fi: Connected" : "Wi-Fi: Disconnected"}
-        aria-label="Wi-Fi status"
-      >
-        <WifiIcon connected={networkConnected} size={14} />
-      </div>
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <g stroke="currentColor" strokeWidth="1.5">
+        <circle cx="10" cy="10" r="8" />
+        <ellipse cx="10" cy="10" rx="3.5" ry="8" />
+        <path d="M2 10h16" />
+      </g>
+    </svg>
+  );
+}
 
-      {/* Bluetooth indicator */}
-      <div
-        className="hidden sm:flex items-center"
-        title={bluetoothEnabled ? "Bluetooth: Active" : "Bluetooth: Off"}
-        aria-label="Bluetooth status"
-      >
-        <BluetoothIcon enabled={bluetoothEnabled} size={14} />
-      </div>
-
-      {/* Volume indicator */}
-      <div
-        className="flex items-center"
-        title={isMuted ? "Sound: Muted" : "Sound: Active"}
-        aria-label="Sound status"
-      >
-        <VolumeIcon muted={isMuted} size={14} />
-      </div>
-
-      {/* Battery indicator */}
-      <div
-        className="hidden sm:flex items-center gap-1 text-[11px] font-medium"
-        title={`Battery: ${batteryLevel}%`}
-        aria-label={`Battery: ${batteryLevel}%`}
-      >
-        <span className="opacity-80 text-[10px]">{batteryLevel}%</span>
-        <BatteryIcon level={batteryLevel} size={17} />
-      </div>
-
-      {/* Custom Animated Sun / Moon Theme Switch */}
-      <div className="flex items-center">
-        <SunMoonSwitch size="sm" />
-      </div>
-
-      {/* Control Center toggle button */}
-      <button
-        type="button"
-        onClick={onToggleControlCenter}
-        aria-label="Toggle Control Center"
-        aria-expanded={isControlCenterOpen}
-        className={`flex items-center justify-center p-1 rounded-md transition-colors cursor-pointer ${
-          isControlCenterOpen
-            ? "bg-black/10 dark:bg-white/15"
-            : "hover:bg-black/5 dark:hover:bg-white/10"
-        }`}
-      >
-        <ControlCenterIcon size={14} />
+export default function SystemStatus({ device, isMuted, isControlCenterOpen, onToggleControlCenter }: Props) {
+  return (
+    <div className="flex shrink-0 items-center gap-2 sm:gap-3 text-neutral-700 dark:text-neutral-200">
+      <span title={device.online === null ? "Network status loading" : device.online ? "Browser is online" : "Browser is offline"}
+        aria-label={device.online === null ? "Network status loading" : device.online ? "Browser online" : "Browser offline"}
+        className={device.online ? "" : "opacity-45"}>
+        <NetworkGlyph />
+      </span>
+      <span className="hidden sm:inline-flex items-center" title={isMuted ? "Portfolio sounds muted" : "Portfolio sounds enabled"}>
+        <VolumeIcon muted={isMuted} size={16} />
+      </span>
+      {device.battery && (
+        <span className="hidden sm:inline-flex items-center gap-1 text-[11px] tabular-nums"
+          title={device.battery.charging ? "Battery charging" : "Battery level"}>
+          {device.battery.level}%
+          {device.battery.charging && <span aria-label="Charging">ϟ</span>}
+          <BatteryIcon level={device.battery.level} size={20} />
+        </span>
+      )}
+      <button type="button" data-control-center-toggle onClick={onToggleControlCenter}
+        aria-label="Toggle Control Center" aria-expanded={isControlCenterOpen}
+        className={`flex items-center justify-center rounded-lg border px-1.5 py-1 transition-colors ${isControlCenterOpen
+          ? "border-blue-500/40 bg-blue-500/15 text-blue-600 dark:text-blue-300"
+          : "border-black/10 bg-white/35 hover:bg-black/5 dark:border-white/15 dark:bg-white/5 dark:hover:bg-white/10"}`}>
+        <ControlCenterIcon size={16} />
       </button>
-
-      {/* Live Date & Time Clock */}
-      <div className="pl-1 border-l border-black/10 dark:border-white/15">
-        <Clock />
-      </div>
+      <Clock />
     </div>
   );
 }

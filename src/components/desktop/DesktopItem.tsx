@@ -3,7 +3,7 @@
 import React, { useRef, useState, useCallback, useEffect } from "react";
 import { FolderColor, Position } from "@/types/desktop";
 import FolderIcon from "./FolderIcon";
-import { clampToBounds, VIEWPORT_PADDING } from "@/utils/collision";
+import { clampToBounds, snapDesktopPosition, VIEWPORT_PADDING } from "@/utils/collision";
 
 export const ITEM_WIDTH = 88;
 export const ITEM_HEIGHT = 108;
@@ -213,7 +213,7 @@ export default function DesktopItem({
       );
 
       // Persist to localStorage via parent
-      onPositionChange(id, clamped, true);
+      onPositionChange(id, snapDesktopPosition(clamped, folderWidth, folderHeight, containerWidth, containerHeight), true);
     } else {
       // It was a tap / click without drag
       const now = Date.now();
@@ -255,18 +255,30 @@ export default function DesktopItem({
       style={{
         transform: `translate3d(${position.x}px, ${position.y}px, 0)`,
         width: `${ITEM_WIDTH}px`,
+        height: `${ITEM_HEIGHT}px`,
         touchAction: "none",
       }}
       className={`absolute top-0 left-0 flex flex-col items-center justify-center p-2 rounded-xl cursor-default select-none transition-transform will-change-transform ${
         isDragging
-          ? "cursor-grabbing opacity-90 scale-102 z-40 transition-none"
-          : "hover:scale-[1.03] active:scale-[0.98] duration-150 z-10"
+          ? "cursor-grabbing opacity-90 z-40 transition-none"
+          : "duration-150 z-10"
       }`}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
       onContextMenu={handleContextMenu}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onDoubleClick();
+        } else if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+          event.preventDefault();
+          const rect = event.currentTarget.getBoundingClientRect();
+          onSelect(id);
+          onContextMenu(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        }
+      }}
       onDoubleClick={(e) => {
         e.stopPropagation();
         onDoubleClick();
@@ -289,12 +301,12 @@ export default function DesktopItem({
           className={`text-[11px] sm:text-xs font-medium tracking-tight text-center leading-snug px-1.5 py-0.5 rounded-md transition-colors duration-150 line-clamp-1 ${
             isSelected
               ? "bg-blue-500 text-white font-semibold shadow-xs"
-              : "text-neutral-800 dark:text-neutral-200"
+              : "text-white"
           }`}
           style={{
             textShadow: isSelected
               ? "none"
-              : "0 1px 2px rgba(0, 0, 0, 0.1), 0 0 1px rgba(255, 255, 255, 0.8)",
+              : "0 1px 3px rgba(0, 0, 0, 0.75), 0 0 2px rgba(0, 0, 0, 0.35)",
           }}
         >
           {name}

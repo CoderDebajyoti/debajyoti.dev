@@ -1,0 +1,113 @@
+.window {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(280px, calc(100vw - 24px));
+  max-height: calc(100dvh - 76px);
+  overflow: auto;
+  border: 1px solid #454545;
+  border-radius: 14px;
+  background: #242424;
+  color: #fff;
+  box-shadow: 0 18px 50px #0005, 0 3px 10px #0004;
+  user-select: none;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.maximized {
+  inset: 32px 12px 72px;
+  transform: none;
+  width: auto;
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.titlebar {
+  height: 36px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  color: #bdbdbd;
+  font-size: 12px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.traffic {
+  position: absolute;
+  left: 12px;
+  display: flex;
+  gap: 7px;
+}
+
+.traffic button {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.traffic button:nth-child(1) { background: #ff5f57; }
+.traffic button:nth-child(2) { background: #febc2e; }
+.traffic button:nth-child(3) { background: #28c840; }
+
+.body {
+  padding: 0 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.maximized .body {
+  flex: 1;
+}
+
+.display {
+  display: block;
+  text-align: right;
+  font-size: clamp(24px, 7vw, 42px);
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  padding: 15px 5px 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.maximized .keypad {
+  flex: 1;
+  grid-auto-rows: minmax(36px, 1fr);
+}
+
+.key {
+  border: 0;
+  border-radius: 999px;
+  aspect-ratio: 1;
+  background: #505050;
+  color: white;
+  font-size: 23px;
+  font-weight: 400;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.key:hover { filter: brightness(1.15); }
+.key:active { filter: brightness(1.4); }
+.key:focus-visible, .traffic button:focus-visible { outline: 2px solid #8cc8ff; outline-offset: 2px; }
+.utility { background: #a5a5a5; color: #111; }
+.operation { background: #ff9f0a; }
+.selected { background: #fff; color: #e58b00; }
+.zero { grid-column: span 2; aspect-ratio: auto; }
+.maximized .key { aspect-ratio: auto; }

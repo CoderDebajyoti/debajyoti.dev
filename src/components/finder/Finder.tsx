@@ -12,7 +12,7 @@ type Place = BasePlace | `directory:${string}`;
 type Item = { id: string; name: string; kind: "folder" | "directory" | "app" | "project"; target: string; detail: string };
 const places: BasePlace[] = ["Recents", "Applications", "Desktop", "Projects", "Portfolio", "Trash"];
 const empty = () => "[]";
-const appIds = ["finder", "calendar", "calculator", "settings"];
+const appIds = ["calendar", "calculator", "settings"];
 
 function SideGlyph({ place }: { place: BasePlace }) {
   const paths: Record<BasePlace, string> = {
@@ -63,9 +63,9 @@ function ProjectEditor({ project, onSave, onClose }: { project: Project | null; 
 }
 
 export default function Finder({ id }: { id: "finder" | "projects" | "trash" }) {
-  const { windows, activeAppId, closeApp, minimizeApp, toggleMaximizeApp, restoreApp, openApp } = useWindowManager();
+  const { windows, activeAppId, spaceId, closeApp, minimizeApp, toggleMaximizeApp, restoreApp, openApp } = useWindowManager();
   const win = windows[id];
-  const initial: Place = id === "projects" ? "Projects" : id === "trash" ? "Trash" : "Applications";
+  const initial: Place = id === "projects" ? "Projects" : id === "trash" ? "Trash" : "Portfolio";
   const [history, setHistory] = useState<Place[]>([initial]);
   const [index, setIndex] = useState(0);
   const place = history[index];
@@ -84,6 +84,16 @@ export default function Finder({ id }: { id: "finder" | "projects" | "trash" }) 
   const panel = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; ox: number; oy: number; rect: DOMRect } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (id !== "projects") return;
+    function navigateDirectory(event: Event) {
+      const folderId = (event as CustomEvent<string>).detail;
+      setHistory(["Projects", `directory:${folderId}`]);
+      setIndex(1); setSearch(""); setSelected(null); setInfo(false);
+    }
+    window.addEventListener("portfolio-open-directory", navigateDirectory);
+    return () => window.removeEventListener("portfolio-open-directory", navigateDirectory);
+  }, [id]);
   const raw = useSyncExternalStore(subscribeProjects, projectSnapshot, empty);
   const projects = useMemo(() => readProjects(raw), [raw]);
   const trashDirectory = place.startsWith("directory:") && Boolean(projects.find((p) => p.id === place.slice(10))?.trashed);
@@ -99,13 +109,16 @@ export default function Finder({ id }: { id: "finder" | "projects" | "trash" }) 
     if (search.trim()) return all.filter((item) => !projects.find((p) => p.id === item.id && p.trashed) &&
       item.name.toLowerCase().includes(search.trim().toLowerCase()));
     if (place === "Applications") return apps;
-    if (place === "Desktop") return folders.filter((f) => f.name === "Projects");
+    if (place === "Desktop") return [
+      ...folders.filter((f) => f.name === "Projects" && spaceId === 0),
+      ...files.filter((f) => projects.some((p) => p.id === f.id && p.desktop && !p.trashed && (p.desktopSpace ?? 0) === spaceId)),
+    ];
     if (place === "Portfolio") return folders;
     if (place === "Projects" || place.startsWith("directory:")) {
       const parentId = place.startsWith("directory:") ? place.slice(10) : undefined;
       return files.filter((f) => {
         const record = projects.find((p) => p.id === f.id);
-        return Boolean(record?.trashed) === trashDirectory && record?.parentId === parentId;
+        return Boolean(record?.trashed) === trashDirectory && !record?.desktop && record?.parentId === parentId;
       });
     }
     if (place === "Trash") return files.filter((f) => {
@@ -114,7 +127,7 @@ export default function Finder({ id }: { id: "finder" | "projects" | "trash" }) 
     });
     return recent.map((r) => all.find((item) => item.id === r)).filter((item): item is Item =>
       Boolean(item && !projects.find((p) => p.id === item.id)?.trashed));
-  }, [place, projects, recent, search, trashDirectory]);
+  }, [place, projects, recent, search, trashDirectory, spaceId]);
   const current = items.find((item) => item.id === selected);
   const project = projects.find((p) => p.id === current?.id);
 
@@ -141,7 +154,10 @@ export default function Finder({ id }: { id: "finder" | "projects" | "trash" }) 
   function setTrashed(trashed: boolean) {
     if (!project) return;
     const ids = descendants(project.id);
-    if (save(projects.map((p) => ids.has(p.id) ? { ...p, trashed } : p))) {
+    const parentIsTrashed = projects.some((p) => p.id === project.parentId && p.trashed);
+    if (save(projects.map((p) => ids.has(p.id)
+      ? { ...p, trashed, ...(p.id === project.id && !trashed && parentIsTrashed ? { parentId: undefined } : {}) }
+      : p))) {
       setSelected(null); setInfo(false);
     }
   }
@@ -175,7 +191,7 @@ export default function Finder({ id }: { id: "finder" | "projects" | "trash" }) 
   });
 
   if (!win?.isOpen || win.isMinimized) return null;
-  return <div ref={panel} role="region" aria-label="Finder" className={`mac-desktop-window ${styles.window} ${win.isMaximized ? styles.maximized : ""}`}
+  return <div ref={panel} data-window-id={id} role="region" aria-label="Finder" className={`mac-desktop-window ${styles.window} ${win.isMaximized ? styles.maximized : ""}`}
     style={{ zIndex: win.zIndex, translate: win.isMaximized ? undefined : `${offset.x}px ${offset.y}px` }}
     onPointerDown={() => { if (activeAppId !== id) restoreApp(id); }}>
     <div className={styles.titlebar} onPointerDown={(e) => {

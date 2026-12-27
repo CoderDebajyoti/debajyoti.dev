@@ -96,7 +96,7 @@ export default function Calculator() {
 
   return (
     <div
-      ref={panel}
+      ref={panel} data-window-id={"calculator"}
       role="region"
       aria-label="Calculator"
       className={`mac-desktop-window ${styles.window} ${windowState.isMaximized ? styles.maximized : ""}`}

@@ -10,6 +10,7 @@ import React, {
   ReactNode,
 } from "react";
 import { DockApp, WindowState } from "@/types/dock";
+import { animateWindowExit, animateWindowResize } from "@/utils/windowMotion";
 
 const STORAGE_KEY_REORDERABLE_ORDER = "debajyoti_portfolio_dock_order";
 
@@ -57,6 +58,9 @@ function getInitialReorderableOrder(): string[] {
 }
 
 interface WindowManagerContextType {
+  spaceId: number;
+  switchSpace: (space: number) => void;
+  allWindows: Record<string, WindowState>;
   finderApp: DockApp;
   trashApp: DockApp;
   reorderableApps: DockApp[];
@@ -79,8 +83,19 @@ export function WindowManagerProvider({ children }: { children: ReactNode }) {
   const [reorderableOrder, setReorderableOrderState] = useState<string[]>(
     getInitialReorderableOrder
   );
-  const [windows, setWindows] = useState<Record<string, WindowState>>({});
+  const [allWindows, setAllWindows] = useState<Record<string, WindowState>>({});
+  const [spaceId, setSpaceId] = useState(0);
   const [activeAppId, setActiveAppId] = useState<string | null>(null);
+  const windows = useMemo(() => Object.fromEntries(
+    Object.entries(allWindows).filter(([, win]) => (win.spaceId ?? 0) === spaceId)
+  ), [allWindows, spaceId]);
+  const switchSpace = useCallback((space: number) => {
+    if (space < 0 || space > 2) return;
+    setSpaceId(space);
+    const top = Object.entries(allWindows).filter(([, w]) => w.isOpen && !w.isMinimized && (w.spaceId ?? 0) === space)
+      .sort((a, b) => b[1].zIndex - a[1].zIndex)[0];
+    setActiveAppId(top?.[0] ?? null);
+  }, [allWindows]);
   const zIndexRef = useRef(100);
 
   const finderApp = ALL_APPS.finder;
@@ -119,20 +134,22 @@ export function WindowManagerProvider({ children }: { children: ReactNode }) {
   const openApp = useCallback((id: string) => {
     zIndexRef.current += 1;
     const nextZ = zIndexRef.current;
-    setWindows((prev) => ({
+    setAllWindows((prev) => ({
       ...prev,
       [id]: {
         isOpen: true,
         isMinimized: false,
         isMaximized: prev[id]?.isMaximized || false,
+        spaceId,
         zIndex: nextZ,
       },
     }));
     setActiveAppId(id);
-  }, []);
+  }, [spaceId]);
 
   const closeApp = useCallback((id: string) => {
-    setWindows((prev) => ({
+    animateWindowExit(id, false);
+    setAllWindows((prev) => ({
       ...prev,
       [id]: {
         isOpen: false,
@@ -145,7 +162,8 @@ export function WindowManagerProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const minimizeApp = useCallback((id: string) => {
-    setWindows((prev) => ({
+    animateWindowExit(id, true);
+    setAllWindows((prev) => ({
       ...prev,
       [id]: {
         ...prev[id],
@@ -158,20 +176,22 @@ export function WindowManagerProvider({ children }: { children: ReactNode }) {
   const restoreApp = useCallback((id: string) => {
     zIndexRef.current += 1;
     const nextZ = zIndexRef.current;
-    setWindows((prev) => ({
+    setAllWindows((prev) => ({
       ...prev,
       [id]: {
         ...prev[id],
         isOpen: true,
         isMinimized: false,
+        spaceId,
         zIndex: nextZ,
       },
     }));
     setActiveAppId(id);
-  }, []);
+  }, [spaceId]);
 
   const toggleMaximizeApp = useCallback((id: string) => {
-    setWindows((prev) => ({
+    animateWindowResize(id);
+    setAllWindows((prev) => ({
       ...prev,
       [id]: {
         ...prev[id],
@@ -211,6 +231,9 @@ export function WindowManagerProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(
     () => ({
+      spaceId,
+      switchSpace,
+      allWindows,
       finderApp,
       trashApp,
       reorderableApps,
@@ -227,6 +250,9 @@ export function WindowManagerProvider({ children }: { children: ReactNode }) {
       runningUnpinnedApps,
     }),
     [
+      spaceId,
+      switchSpace,
+      allWindows,
       finderApp,
       trashApp,
       reorderableApps,

@@ -6,6 +6,10 @@ export type Project = {
   trashed: boolean;
   kind?: "folder";
   parentId?: string;
+  desktop?: boolean;
+  desktopSpace?: number;
+  position?: Position;
+  color?: FolderColor;
 };
 const key = "debajyoti_portfolio_finder_projects";
 const changed = "portfolio-finder-change";
@@ -37,3 +41,4 @@ export function writeProjects(projects: Project[]) {
     return true;
   } catch { return false; }
 }
+import type { FolderColor, Position } from "@/types/desktop";

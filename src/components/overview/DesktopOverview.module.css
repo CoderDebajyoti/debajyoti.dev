@@ -1,0 +1,62 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  color: white;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  animation: arrive 220ms cubic-bezier(.16, 1, .3, 1) both;
+}
+@keyframes arrive { from { opacity: 0; } to { opacity: 1; } }
+.launchpad, .mission {
+  background: #151b35a8;
+  backdrop-filter: blur(22px) saturate(1.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 7vh 5vw;
+  gap: 24px;
+}
+.search {
+  width: min(340px, 90vw);
+  border-radius: 12px;
+  border: 1px solid #ffffff50;
+  padding: 10px 15px;
+  background: #ffffff24;
+  color: white;
+  font-size: 16px;
+  outline: none;
+}
+.search::placeholder { color: #ffffffae; }
+.search:focus { box-shadow: 0 0 0 3px #ffffff25; }
+.appGrid {
+  width: min(850px, 95vw);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
+  align-content: start;
+  gap: 25px 12px;
+}
+.app, .windowCard, .spaces button, .close, .result { cursor: pointer; }
+.app { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; text-shadow: 0 1px 4px #0009; }
+.app svg { transition: transform 160ms ease; }
+.app:hover svg { transform: scale(1.09); }
+.close { border: 1px solid #ffffff50; border-radius: 20px; padding: 6px 16px; background: #ffffff20; font-size: 12px; }
+.launchpad .close, .mission .close { margin-top: auto; }
+.spotlight { background: #0002; }
+.spotlight > .search, .results, .spotlight > .close { position: absolute; left: 50%; transform: translateX(-50%); }
+.spotlight > .search { top: 18vh; width: min(580px, 92vw); background: #292934e8; font-size: 23px; padding: 16px 20px; backdrop-filter: blur(24px); }
+.results { top: calc(18vh + 65px); width: min(580px, 92vw); max-height: 58vh; overflow: auto; background: #292934ed; border-radius: 12px; padding: 10px; backdrop-filter: blur(24px); }
+.results h3, .results p { color: #ffffffaa; font-size: 12px; padding: 8px; }
+.result { display: flex; width: 100%; align-items: center; gap: 12px; border-radius: 7px; padding: 6px 10px; text-align: left; font-size: 14px; }
+.result:hover, .result:focus-visible { background: #397dec; }
+.result small { margin-left: auto; opacity: .7; }
+.spotlight > .close { top: 8vh; }
+.spaces { display: flex; gap: 12px; justify-content: center; width: 100%; }
+.spaces button { width: min(190px, 27vw); display: flex; flex-direction: column; gap: 5px; font-size: 12px; align-items: center; }
+.spacePreview { width: 100%; aspect-ratio: 16/9; display: grid; place-items: center; border-radius: 8px; border: 2px solid #ffffff35; background: url("/wallpapers/desktop.svg") center / cover; text-shadow: 0 1px 4px #000; }
+.selectedSpace .spacePreview { border-color: #8ec3ff; box-shadow: 0 0 0 2px #8ec3ff66; }
+.windowGrid { display: flex; justify-content: center; align-content: center; flex-wrap: wrap; gap: 20px; width: 100%; flex: 1; overflow: auto; }
+.windowCard { width: min(330px, 42vw); display: flex; flex-direction: column; gap: 8px; align-items: center; font-size: 13px; }
+.cardPreview { display: block; position: relative; width: 100%; aspect-ratio: 16/10; overflow: hidden; border-radius: 10px; background: #15152650; box-shadow: 0 8px 25px #0004; pointer-events: none; }
+.windowCard:hover .cardPreview { outline: 2px solid #b1d5ff; }
+@media (prefers-reduced-motion: reduce) { .overlay, .app svg { animation: none; transition: none; } }
+:global(.reduce-motion) .overlay, :global(.reduce-motion) .app svg { animation: none; transition: none; }

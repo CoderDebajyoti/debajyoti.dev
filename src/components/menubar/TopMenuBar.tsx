@@ -9,7 +9,7 @@ import ControlCenter from "./ControlCenter";
 import MenuDropdown, { MenuItemConfig } from "./MenuDropdown";
 import { useDeviceStatus } from "./useDeviceStatus";
 
-export default function TopMenuBar() {
+export default function TopMenuBar({ onSpotlight, onMission }: { onSpotlight: () => void; onMission: () => void }) {
   const {
     activeAppId,
     windows,
@@ -229,6 +229,13 @@ export default function TopMenuBar() {
         </div>
 
         {/* Right Side: System Status Area */}
+        <div className="flex items-center gap-2">
+          <button aria-label="Spotlight Search" title="Spotlight (Ctrl/⌘ Space)" onClick={onSpotlight} className="rounded-md p-1 hover:bg-black/10 dark:hover:bg-white/10">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" /><path d="m13 13 4 4" /></svg>
+          </button>
+          <button aria-label="Mission Control" title="Mission Control (F3)" onClick={onMission} className="hidden rounded-md p-1 hover:bg-black/10 dark:hover:bg-white/10 sm:block">
+            <svg width="17" height="16" viewBox="0 0 20 18" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="2" y="3" width="10" height="10" rx="2" /><path d="M8 15h8a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" /></svg>
+          </button>
         <SystemStatus
           device={device}
           isMuted={isMuted}
@@ -238,6 +245,7 @@ export default function TopMenuBar() {
             setActiveMenu(null); // Close active menu when opening control center
           }}
         />
+        </div>
       </header>
 
       {/* Dropdown Menus */}

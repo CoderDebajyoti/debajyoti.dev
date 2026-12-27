@@ -3,8 +3,8 @@
 import { useEffect, useRef } from "react";
 import type { Position } from "@/types/desktop";
 
-export default function DesktopMenu({ position, onClose, onOpen, onReset }: {
-  position: Position; onClose: () => void; onOpen: (id: string) => void; onReset: () => void;
+export default function DesktopMenu({ position, onClose, onOpen, onReset, onNewFolder }: {
+  position: Position; onClose: () => void; onOpen: (id: string) => void; onReset: () => void; onNewFolder: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -25,6 +25,7 @@ export default function DesktopMenu({ position, onClose, onOpen, onReset }: {
     {([["Open Finder", "finder"], ["Open Calendar", "calendar"], ["Open Calculator", "calculator"], ["System Settings", "settings"]] as const).map(([label, id]) =>
       <button key={id} role="menuitem" className="block w-full rounded-md px-3 py-1.5 text-left hover:bg-blue-500 hover:text-white focus-visible:bg-blue-500 focus-visible:text-white" onClick={() => onOpen(id)}>{label}</button>)}
     <div className="my-1 border-t border-black/10 dark:border-white/15" />
+    <button role="menuitem" onClick={onNewFolder} className="block w-full rounded-md px-3 py-1.5 text-left hover:bg-blue-500 hover:text-white">New Folder</button>
     <button role="menuitem" onClick={onReset} className="block w-full rounded-md px-3 py-1.5 text-left hover:bg-blue-500 hover:text-white">Reset folder position</button>
   </div>;
 }

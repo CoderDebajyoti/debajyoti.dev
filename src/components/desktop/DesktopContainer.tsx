@@ -10,6 +10,8 @@ import Calendar from "@/components/calendar/Calendar";
 import Finder from "@/components/finder/Finder";
 import Settings from "@/components/settings/Settings";
 import DesktopMenu from "./DesktopMenu";
+import DesktopFolders from "./DesktopFolders";
+import DesktopOverview, { type OverviewMode } from "@/components/overview/DesktopOverview";
 import { shortcuts } from "./desktopShortcuts";
 import Dock from "@/components/dock/Dock";
 import TopMenuBar from "@/components/menubar/TopMenuBar";
@@ -77,7 +79,7 @@ const emptySubscribe = () => () => {};
 export default function DesktopContainer() {
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const { openApp } = useWindowManager();
+  const { openApp, spaceId } = useWindowManager();
 
   const isHydrated = useSyncExternalStore(
     emptySubscribe,
@@ -105,9 +107,19 @@ export default function DesktopContainer() {
   // Get Info modal state
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [desktopMenu, setDesktopMenu] = useState<Position | null>(null);
+  const [overview, setOverview] = useState<OverviewMode | null>(null);
+  const [createFolder, setCreateFolder] = useState(false);
+  const closeOverview = useCallback(() => setOverview(null), []);
 
   useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
+      if (event.repeat) return;
+      if (((event.metaKey || event.ctrlKey) && event.code === "Space") || event.key === "F3") {
+        event.preventDefault();
+        setDesktopMenu(null);
+        setOverview((prev) => prev === (event.key === "F3" ? "mission" : "spotlight") ? null : event.key === "F3" ? "mission" : "spotlight");
+        return;
+      }
       if (!(event.metaKey || event.ctrlKey) || event.repeat) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest("input, textarea, select, [contenteditable=true]")) return;
@@ -271,7 +283,7 @@ export default function DesktopContainer() {
       }}
     >
       {/* Step 4: Top OS-Style Menu Bar */}
-      <TopMenuBar />
+      <TopMenuBar onSpotlight={() => setOverview("spotlight")} onMission={() => setOverview("mission")} />
       <Calculator />
       <Calendar />
       <Finder id="finder" />
@@ -280,10 +292,12 @@ export default function DesktopContainer() {
       <Settings />
       {desktopMenu && <DesktopMenu position={desktopMenu} onClose={() => setDesktopMenu(null)}
         onOpen={(app) => { openApp(app); setDesktopMenu(null); }}
+        onNewFolder={() => { setCreateFolder(true); setDesktopMenu(null); }}
         onReset={() => { handleResetPosition(); setDesktopMenu(null); }} />}
+      <DesktopFolders createOpen={createFolder} onCreateClose={() => setCreateFolder(false)} />
 
       {/* Desktop items (Projects folder) */}
-      <DesktopItem
+      {spaceId === 0 && <DesktopItem
         id="projects"
         name="Projects"
         color={projectsColor}
@@ -293,7 +307,7 @@ export default function DesktopContainer() {
         onPositionChange={handlePositionChange}
         onContextMenu={handleContextMenuOpen}
         onDoubleClick={() => openApp("projects")}
-      />
+      />}
 
       {/* Context menu */}
       {contextMenu.isOpen && (
@@ -318,7 +332,8 @@ export default function DesktopContainer() {
 
 
       {/* Step 3: Mac-Inspired Translucent Dock */}
-      <Dock projectsColor={projectsColor} />
+      <Dock projectsColor={projectsColor} onLaunchpad={() => setOverview("launchpad")} />
+      {overview && <DesktopOverview key={overview} mode={overview} onClose={closeOverview} />}
     </div>
   );
 }

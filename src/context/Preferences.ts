@@ -3,12 +3,12 @@
 import { useSyncExternalStore } from "react";
 
 export type Preferences = {
-  wallpaper: "mac" | "dots" | "gradient" | "plain";
+  wallpaper: "dynamic" | "mac" | "dots" | "gradient" | "plain";
   magnification: boolean;
   hour24: boolean;
   reduceMotion: boolean;
 };
-const defaults: Preferences = { wallpaper: "mac", magnification: true, hour24: false, reduceMotion: false };
+const defaults: Preferences = { wallpaper: "dynamic", magnification: true, hour24: false, reduceMotion: false };
 const key = "debajyoti_portfolio_preferences";
 const changed = "portfolio-preferences-change";
 let fallback = JSON.stringify(defaults);
@@ -28,7 +28,7 @@ function parse(raw: string): Preferences {
   try {
     const p = JSON.parse(raw);
     return {
-      wallpaper: ["mac", "dots", "gradient", "plain"].includes(p.wallpaper) ? p.wallpaper : defaults.wallpaper,
+      wallpaper: ["dynamic", "mac", "dots", "gradient", "plain"].includes(p.wallpaper) ? p.wallpaper : defaults.wallpaper,
       magnification: typeof p.magnification === "boolean" ? p.magnification : defaults.magnification,
       hour24: typeof p.hour24 === "boolean" ? p.hour24 : defaults.hour24,
       reduceMotion: typeof p.reduceMotion === "boolean" ? p.reduceMotion : defaults.reduceMotion,

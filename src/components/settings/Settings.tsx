@@ -39,7 +39,7 @@ export default function Settings() {
     </button>
   );
   return (
-    <div ref={panel} role="region" aria-label="System Settings"
+    <div ref={panel} data-window-id={"settings"} role="region" aria-label="System Settings"
       className={`mac-desktop-window ${frame.window} ${win.isMaximized ? frame.maximized : ""}`}
       style={{ zIndex: win.zIndex, translate: win.isMaximized ? undefined : `${offset.x}px ${offset.y}px` }}
       onPointerDown={() => { if (activeAppId !== "settings") restoreApp("settings"); }}>
@@ -84,7 +84,7 @@ export default function Settings() {
           </>}
           {section === "Wallpaper" && <>
             <p>Choose a desktop background.</p>
-            <div className={styles.appearances}>{wallpaper("mac", "Color waves")}{wallpaper("dots", "Dots")}{wallpaper("gradient", "Gradient")}{wallpaper("plain", "Plain")}</div>
+            <div className={styles.appearances}>{wallpaper("dynamic", "Dynamic")}{wallpaper("mac", "Color waves")}{wallpaper("dots", "Dots")}{wallpaper("gradient", "Gradient")}{wallpaper("plain", "Plain")}</div>
           </>}
           {section === "Dock" && <>
             <p>Customize the portfolio Dock.</p>

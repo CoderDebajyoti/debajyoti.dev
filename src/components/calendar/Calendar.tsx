@@ -101,7 +101,7 @@ export default function Calendar() {
     </button>
   );
   return (
-    <div ref={panel} role="region" aria-label="Calendar" className={`mac-desktop-window ${styles.window} ${win.isMaximized ? styles.maximized : ""}`}
+    <div ref={panel} data-window-id={"calendar"} role="region" aria-label="Calendar" className={`mac-desktop-window ${styles.window} ${win.isMaximized ? styles.maximized : ""}`}
       style={{ zIndex: win.zIndex, translate: win.isMaximized ? undefined : `${offset.x}px ${offset.y}px` }}
       onPointerDown={() => { if (activeAppId !== "calendar") restoreApp("calendar"); }}>
       <div className={styles.titlebar} onPointerDown={(e) => {

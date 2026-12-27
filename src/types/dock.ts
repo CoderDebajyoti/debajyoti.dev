@@ -6,6 +6,7 @@ export interface DockApp {
 }
 
 export interface WindowState {
+  spaceId?: number;
   isOpen: boolean;
   isMinimized: boolean;
   isMaximized: boolean;

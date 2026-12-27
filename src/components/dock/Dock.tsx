@@ -9,9 +9,10 @@ import { usePreferences } from "@/context/Preferences";
 
 interface DockProps {
   projectsColor?: FolderColor;
+  onLaunchpad: () => void;
 }
 
-export default function Dock({ projectsColor = "blue" }: DockProps) {
+export default function Dock({ projectsColor = "blue", onLaunchpad }: DockProps) {
   const { preferences } = usePreferences();
   const {
     finderApp,
@@ -132,6 +133,16 @@ export default function Dock({ projectsColor = "blue" }: DockProps) {
           onDragEnd={() => {}}
         />
       </div>
+
+      <button type="button" aria-label="Open Launchpad" title="Launchpad" onClick={(e) => { e.stopPropagation(); onLaunchpad(); }}
+        className="flex h-14 w-12 items-center justify-center transition-transform hover:-translate-y-1">
+        <svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true">
+          <defs><linearGradient id="launchpad-bg" x2="0" y2="1"><stop stopColor="#999eaa" /><stop offset="1" stopColor="#454b58" /></linearGradient></defs>
+          <rect x="2" y="2" width="44" height="44" rx="11" fill="url(#launchpad-bg)" />
+          {["#6fb9f5","#ffb85c","#f27891","#91d27d","#b39cf1","#7dd6db","#f19b6f","#92b6ff","#d8dce5"].map((color, i) =>
+            <rect key={color} x={9 + (i % 3) * 11} y={9 + Math.floor(i / 3) * 11} width="8" height="8" rx="2.5" fill={color} />)}
+        </svg>
+      </button>
 
       {/* 2. Reorderable Applications Area */}
       {reorderableApps.map((app) => {

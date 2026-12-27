@@ -23,6 +23,7 @@
 .swatch.gradient { background: linear-gradient(135deg, #83b4e8, #ae8ad9); }
 .swatch.plain { background: #d6dce7; }
 .swatch.mac { background: url("/wallpapers/desktop.svg") center / cover; }
+.swatch.dynamic { background: url("/wallpapers/desktop.svg") center / cover; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 14px; border-radius: 10px; border: 1px solid #8883; background: #8881; cursor: pointer; }
 .row span { display: flex; flex-direction: column; gap: 3px; }
 .row strong { font-size: 13px; font-weight: 600; }

@@ -31,3 +31,9 @@
   background: linear-gradient(135deg, #83b4e8, #ae8ad9);
 }
 .dottedBackground[data-wallpaper="plain"] { background: #d6dce7; }
+.dottedBackground[data-period="sunset"] { filter: saturate(1.18) sepia(.14) brightness(.88); }
+.dottedBackground[data-period="night"] { filter: hue-rotate(22deg) saturate(.85) brightness(.52); }
+.dottedBackground { transition: filter 2s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .dottedBackground { transition: none; }
+}

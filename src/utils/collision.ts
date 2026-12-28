@@ -6,6 +6,19 @@ export const COLLISION_GAP = 12;
 export const DESKTOP_RIGHT_INSET = 20;
 export const DESKTOP_BOTTOM_INSET = 76;
 
+/** Read the other desktop items in the same coordinate space as their positions. */
+export function desktopObstacles(element: HTMLElement, excludeId: string | string[]): Rect[] {
+  const desktop = element.closest<HTMLElement>("[data-desktop-surface]");
+  if (!desktop) return [];
+  const origin = desktop.getBoundingClientRect();
+  return Array.from(desktop.querySelectorAll<HTMLElement>("[data-desktop-item]"))
+    .filter((item) => !(Array.isArray(excludeId) ? excludeId : [excludeId]).includes(item.dataset.desktopItem ?? ""))
+    .map((item) => {
+      const rect = item.getBoundingClientRect();
+      return { x: rect.left - origin.left, y: rect.top - origin.top, width: rect.width, height: rect.height };
+    });
+}
+
 export function snapDesktopPosition(
   position: Position, width: number, height: number, containerWidth: number, containerHeight: number
 ): Position {
@@ -87,6 +100,19 @@ export function resolveNonOverlappingPosition(
   if (!hasAnyCollision(testRect, obstacles)) {
     return clamped;
   }
+
+  // Try the edges of occupied rectangles and the viewport first. This also
+  // finds free space beyond the local spiral on large desktops.
+  const xs = [clamped.x, padding, containerWidth - target.width - padding,
+    ...obstacles.flatMap((r) => [r.x - target.width - COLLISION_GAP, r.x + r.width + COLLISION_GAP])];
+  const ys = [clamped.y, padding + TOP_BAR_HEIGHT, containerHeight - target.height - DESKTOP_BOTTOM_INSET,
+    ...obstacles.flatMap((r) => [r.y - target.height - COLLISION_GAP, r.y + r.height + COLLISION_GAP])];
+  const candidates = xs.flatMap((x) => ys.map((y) =>
+    clampToBounds(x, y, target.width, target.height, containerWidth, containerHeight, padding)));
+  candidates.sort((a, b) => Math.hypot(a.x - clamped.x, a.y - clamped.y) -
+    Math.hypot(b.x - clamped.x, b.y - clamped.y));
+  const free = candidates.find((p) => !hasAnyCollision({ ...target, ...p }, obstacles));
+  if (free) return free;
 
   // If there is a collision, search in concentric spirals for the nearest free position
   const step = 16;

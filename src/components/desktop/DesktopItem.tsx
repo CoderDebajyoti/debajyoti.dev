@@ -100,6 +100,9 @@ export default function DesktopItem({
 
     isPointerDownRef.current = true;
     hasMovedRef.current = false;
+    // Capture immediately so a fast drag can leave the icon before the
+    // first pointer-move event is delivered.
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* Unsupported pointer capture. */ }
 
     dragStartRef.current = {
       pointerX: e.clientX,
@@ -247,6 +250,7 @@ export default function DesktopItem({
   return (
     <div
       ref={itemRef}
+      data-desktop-item={id}
       role="button"
       tabIndex={0}
       aria-label={`${name} folder`}

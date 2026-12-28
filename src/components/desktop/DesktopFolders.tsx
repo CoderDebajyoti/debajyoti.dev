@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useWindowManager } from "@/context/WindowManagerContext";
 import { projectSnapshot, readProjects, subscribeProjects, writeProjects, type Project } from "@/components/finder/finderData";
 import { openDirectory } from "@/components/overview/DesktopOverview";
-import { clampToBounds, VIEWPORT_PADDING } from "@/utils/collision";
+import { clampToBounds, desktopObstacles, resolveNonOverlappingPosition, VIEWPORT_PADDING } from "@/utils/collision";
 import type { Position } from "@/types/desktop";
 import DesktopItem, { ITEM_WIDTH, ITEM_HEIGHT } from "./DesktopItem";
 
@@ -50,7 +50,11 @@ export default function DesktopFolders({ createOpen, onCreateClose }: { createOp
     return positions[p.id] ?? p.position ?? { x: 20 + Math.floor(i / 5) * 94, y: 44 + (i % 5) * 108 };
   }
   function move(id: string, pos: Position, persist: boolean) {
-    const bounded = clampToBounds(pos.x, pos.y, ITEM_WIDTH, ITEM_HEIGHT, window.innerWidth, window.innerHeight, VIEWPORT_PADDING);
+    const surface = document.querySelector<HTMLElement>("[data-desktop-surface]");
+    const bounded = surface ? resolveNonOverlappingPosition(
+      { ...pos, width: ITEM_WIDTH, height: ITEM_HEIGHT }, desktopObstacles(surface, id),
+      surface.clientWidth, surface.clientHeight, positions[id] ?? folders.find((p) => p.id === id)?.position
+    ) : clampToBounds(pos.x, pos.y, ITEM_WIDTH, ITEM_HEIGHT, window.innerWidth, window.innerHeight, VIEWPORT_PADDING);
     setPositions((prev) => ({ ...prev, [id]: bounded }));
     if (persist) save(projects.map((p) => p.id === id ? { ...p, position: bounded } : p));
   }
@@ -78,7 +82,12 @@ export default function DesktopFolders({ createOpen, onCreateClose }: { createOp
           e.preventDefault();
           if (createOpen && name.trim()) {
             const id = crypto.randomUUID();
-            const position = { x: 20 + Math.floor(folders.length / 5) * 94, y: 44 + (folders.length % 5) * 108 };
+            const surface = document.querySelector<HTMLElement>("[data-desktop-surface]");
+            const initial = { x: 20 + Math.floor(folders.length / 5) * 94, y: 44 + (folders.length % 5) * 108 };
+            const position = surface ? resolveNonOverlappingPosition(
+              { ...initial, width: ITEM_WIDTH, height: ITEM_HEIGHT }, desktopObstacles(surface, id),
+              surface.clientWidth, surface.clientHeight
+            ) : initial;
             if (save([...projects, { id, name: name.trim(), url: "", description: "", kind: "folder",
               trashed: false, desktop: true, desktopSpace: spaceId, position }])) { setName(""); closeEditor(); }
           } else if (edit && editing) {

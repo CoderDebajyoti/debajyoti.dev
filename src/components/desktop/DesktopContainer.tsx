@@ -11,12 +11,14 @@ import Finder from "@/components/finder/Finder";
 import Settings from "@/components/settings/Settings";
 import DesktopMenu from "./DesktopMenu";
 import DesktopFolders from "./DesktopFolders";
+import DesktopWidgets from "@/components/widgets/DesktopWidgets";
 import DesktopOverview, { type OverviewMode } from "@/components/overview/DesktopOverview";
 import { shortcuts } from "./desktopShortcuts";
 import Dock from "@/components/dock/Dock";
 import TopMenuBar from "@/components/menubar/TopMenuBar";
 import { useWindowManager } from "@/context/WindowManagerContext";
 import { clampToBounds, DESKTOP_RIGHT_INSET, resolveNonOverlappingPosition, VIEWPORT_PADDING } from "@/utils/collision";
+import { desktopObstacles } from "@/utils/collision";
 
 const STORAGE_KEY_POS = "debajyoti_portfolio_projects_pos";
 const STORAGE_KEY_COLOR = "debajyoti_portfolio_projects_color";
@@ -143,19 +145,15 @@ export default function DesktopContainer() {
       const containerWidth = containerEl ? containerEl.clientWidth : window.innerWidth;
       const containerHeight = containerEl ? containerEl.clientHeight : window.innerHeight;
 
-      setProjectsPosition((prev) =>
-        clampToBounds(
-          oldWidth - prev.x - ITEM_WIDTH <= DESKTOP_RIGHT_INSET + 2
-            ? containerWidth - ITEM_WIDTH - DESKTOP_RIGHT_INSET
-            : prev.x,
-          prev.y,
-          ITEM_WIDTH,
-          ITEM_HEIGHT,
-          containerWidth,
-          containerHeight,
-          VIEWPORT_PADDING
-        )
-      );
+      setProjectsPosition((prev) => {
+        const x = oldWidth - prev.x - ITEM_WIDTH <= DESKTOP_RIGHT_INSET + 2
+          ? containerWidth - ITEM_WIDTH - DESKTOP_RIGHT_INSET : prev.x;
+        return resolveNonOverlappingPosition(
+          { x, y: prev.y, width: ITEM_WIDTH, height: ITEM_HEIGHT },
+          containerEl ? desktopObstacles(containerEl, "projects") : [],
+          containerWidth, containerHeight, prev
+        );
+      });
       previousWidth = containerWidth;
     }
 
@@ -196,6 +194,7 @@ export default function DesktopContainer() {
           width: ITEM_WIDTH,
           height: ITEM_HEIGHT,
         }));
+      if (containerEl) otherObstacles.push(...desktopObstacles(containerEl, id));
 
       const finalPos = resolveNonOverlappingPosition(
         {
@@ -236,14 +235,19 @@ export default function DesktopContainer() {
 
   // Handle reset position
   const handleResetPosition = useCallback(() => {
-    const defaultPos = getDefaultPosition();
+    const surface = containerRef.current;
+    const initial = getDefaultPosition();
+    const defaultPos = surface ? resolveNonOverlappingPosition(
+      { ...initial, width: ITEM_WIDTH, height: ITEM_HEIGHT }, desktopObstacles(surface, "projects"),
+      surface.clientWidth, surface.clientHeight, projectsPosition
+    ) : initial;
     setProjectsPosition(defaultPos);
     try {
       localStorage.setItem(STORAGE_KEY_POS, JSON.stringify(defaultPos));
     } catch {
       // ignore
     }
-  }, []);
+  }, [projectsPosition]);
 
   // Open context menu
   const handleContextMenuOpen = useCallback((x: number, y: number) => {
@@ -273,6 +277,7 @@ export default function DesktopContainer() {
   return (
     <div
       ref={containerRef}
+      data-desktop-surface
       className="absolute inset-0 w-full h-full overflow-hidden select-none z-10"
       onClick={handleBackgroundClick}
       onContextMenu={(event) => {
@@ -295,6 +300,7 @@ export default function DesktopContainer() {
         onNewFolder={() => { setCreateFolder(true); setDesktopMenu(null); }}
         onReset={() => { handleResetPosition(); setDesktopMenu(null); }} />}
       <DesktopFolders createOpen={createFolder} onCreateClose={() => setCreateFolder(false)} />
+      {spaceId === 0 && <DesktopWidgets />}
 
       {/* Desktop items (Projects folder) */}
       {spaceId === 0 && <DesktopItem

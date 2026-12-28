@@ -3,7 +3,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ALL_APPS, useWindowManager } from "@/context/WindowManagerContext";
 import { RenderDockIcon } from "@/components/dock/DockIcons";
-import { desktopObstacles, findGridPosition, GRID_LEFT, GRID_TOP, TILE_SIZE } from "@/utils/collision";
+import { GRID_LEFT, GRID_TOP } from "@/utils/collision";
+import { useDesktopGrid } from "@/context/DesktopGridContext";
 import type { Position } from "@/types/desktop";
 import DesktopItem from "./DesktopItem";
 
@@ -38,39 +39,23 @@ function save(items: Shortcut[]) {
 export default function DesktopAppShortcuts() {
   const { spaceId, openApp } = useWindowManager();
   const raw = useSyncExternalStore(subscribe, snapshot, empty);
-  const [positions, setPositions] = useState<Record<string, Position>>({});
+  const { layouts, sync, clear, move: moveOnGrid } = useDesktopGrid();
   const [selected, setSelected] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
 
   useEffect(() => {
-    function arrange() {
-      const surface = document.querySelector<HTMLElement>("[data-desktop-surface]");
-      if (!surface) return;
-      const entries = parse(raw).filter((s) => s.space === spaceId);
-      const obstacles = desktopObstacles(surface, entries.map((s) => s.id));
-      const next: Record<string, Position> = {};
-      for (const entry of entries) {
-        const pos = findGridPosition({ ...entry.position, width: TILE_SIZE, height: TILE_SIZE }, obstacles,
-          surface.clientWidth, surface.clientHeight);
-        if (pos) { next[entry.id] = pos; obstacles.push({ ...pos, width: TILE_SIZE, height: TILE_SIZE }); }
-      }
-      setPositions(next);
-    }
-    arrange();
-    window.addEventListener("resize", arrange);
-    return () => window.removeEventListener("resize", arrange);
-  }, [raw, spaceId]);
+    sync("shortcuts", spaceId, parse(raw).filter((s) => s.space === spaceId)
+      .map((s) => ({ id: s.id, position: s.position, span: 1 })));
+  }, [raw, spaceId, sync]);
+  useEffect(() => () => clear("shortcuts", spaceId), [spaceId, clear]);
 
   useEffect(() => {
     function add(event: Event) {
       const app = (event as CustomEvent<string>).detail;
       const items = parse(snapshot());
-      const surface = document.querySelector<HTMLElement>("[data-desktop-surface]");
-      if (!surface || !ALL_APPS[app] || items.some((s) => s.space === spaceId && s.app === app)) return;
+      if (!ALL_APPS[app] || items.some((s) => s.space === spaceId && s.app === app)) return;
       const id = `shortcut-${spaceId}-${app}`;
-      const position = findGridPosition({ x: GRID_LEFT, y: GRID_TOP, width: TILE_SIZE, height: TILE_SIZE },
-        desktopObstacles(surface, id), surface.clientWidth, surface.clientHeight);
-      if (position) save([...items, { id, app, space: spaceId, position }]);
+      save([...items, { id, app, space: spaceId, position: { x: GRID_LEFT, y: GRID_TOP } }]);
     }
     window.addEventListener(addDesktopAppEvent, add);
     return () => window.removeEventListener(addDesktopAppEvent, add);
@@ -86,20 +71,16 @@ export default function DesktopAppShortcuts() {
   }, [menu]);
 
   function move(id: string, position: Position, persist: boolean) {
-    const surface = document.querySelector<HTMLElement>("[data-desktop-surface]");
-    if (!surface) return;
-    const next = findGridPosition({ ...position, width: TILE_SIZE, height: TILE_SIZE }, desktopObstacles(surface, id),
-      surface.clientWidth, surface.clientHeight) ?? positions[id];
+    const next = moveOnGrid(spaceId, id, position);
     if (!next) return;
-    setPositions((prev) => ({ ...prev, [id]: next }));
     if (persist) save(parse(snapshot()).map((s) => s.id === id ? { ...s, position: next } : s));
   }
 
   return <>
-    {parse(raw).filter((s) => s.space === spaceId && positions[s.id]).map((s) =>
+    {parse(raw).filter((s) => s.space === spaceId && layouts[spaceId]?.[s.id]).map((s) =>
       <div key={s.id} style={{ display: "contents" }} onClick={(e) => e.stopPropagation()}>
         <DesktopItem id={s.id} name={ALL_APPS[s.app].name} kind="app" color="blue"
-          icon={<RenderDockIcon id={s.app} size={54} />} position={positions[s.id]}
+          icon={<RenderDockIcon id={s.app} size={54} />} position={layouts[spaceId][s.id].position}
           isSelected={selected === s.id} onSelect={setSelected} onPositionChange={move}
           onDoubleClick={() => openApp(s.app)} onContextMenu={(x, y) => setMenu({ id: s.id, x, y })} />
       </div>)}

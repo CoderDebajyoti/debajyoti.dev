@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 import { useWindowManager } from "@/context/WindowManagerContext";
 import { usePreferences } from "@/context/Preferences";
 import { eventsOnDay, getEventsSnapshot, parseEvents, subscribeEvents } from "@/components/calendar/calendarData";
-import { desktopObstacles, GRID_LEFT, GRID_TOP, setGridDragging, TILE_PITCH, tileExtent, resolveNonOverlappingPosition } from "@/utils/collision";
-import type { Position, Rect } from "@/types/desktop";
+import { GRID_LEFT, GRID_TOP, setGridDragging, TILE_PITCH } from "@/utils/collision";
+import { useDesktopGrid } from "@/context/DesktopGridContext";
+import type { Position } from "@/types/desktop";
 import styles from "./DesktopWidgets.module.css";
 
 const emptyEvents = () => "[]";
@@ -42,7 +43,7 @@ function GitHubMark() {
 
 export default function DesktopWidgets() {
   const [now, setNow] = useState<Date | null>(null);
-  const [positions, setPositions] = useState<Positions>({});
+  const { layouts, sync, clear, move: moveOnGrid } = useDesktopGrid();
   const positionsRef = useRef<Positions>({});
   const host = useRef<HTMLElement>(null);
   const drag = useRef<{ id: WidgetId; pointerX: number; pointerY: number; start: Position; moved: boolean } | null>(null);
@@ -52,12 +53,8 @@ export default function DesktopWidgets() {
   const raw = useSyncExternalStore(subscribeEvents, getEventsSnapshot, emptyEvents);
   const events = useMemo(() => parseEvents(raw), [raw]);
 
-  function updatePositions(next: Positions, persist = false) {
-    positionsRef.current = next;
-    setPositions(next);
-    if (persist) {
-      try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Storage may be unavailable. */ }
-    }
+  function persistPositions() {
+    try { localStorage.setItem(storageKey, JSON.stringify(positionsRef.current)); } catch { /* Storage may be unavailable. */ }
   }
 
   useEffect(() => {
@@ -68,52 +65,37 @@ export default function DesktopWidgets() {
   }, []);
 
   useEffect(() => {
-    function arrange(saved: Positions) {
-      const root = host.current;
-      const surface = root?.closest<HTMLElement>("[data-desktop-surface]");
-      if (!root || !surface) return;
-      const obstacles: Rect[] = desktopObstacles(root, widgetIds.map((id) => `widget-${id}`));
-      const next: Positions = {};
-      const size = tileExtent(2);
-      const columns = Math.floor((surface.clientWidth - GRID_LEFT * 2 + 12) / TILE_PITCH);
-      const widgetsPerRow = Math.max(1, Math.floor(columns / 2));
-      widgetIds.forEach((id, index) => {
-        const defaultPos = { x: GRID_LEFT + (index % widgetsPerRow) * TILE_PITCH * 2,
-          y: GRID_TOP + Math.floor(index / widgetsPerRow) * TILE_PITCH * 2 };
-        const candidate = saved[id];
-        const pos = candidate && Number.isFinite(candidate.x) && Number.isFinite(candidate.y) ? candidate : defaultPos;
-        const resolved = resolveNonOverlappingPosition({ ...pos, width: size, height: size }, obstacles,
-          surface.clientWidth, surface.clientHeight);
-        next[id] = resolved;
-        obstacles.push({ ...resolved, width: size, height: size });
-      });
-      updatePositions(next);
+    const next: Positions = {};
+    for (const id of widgetIds) {
+      const position = layouts[0]?.[`widget-${id}`]?.position;
+      if (position) next[id] = position;
     }
+    positionsRef.current = next;
+  }, [layouts]);
+
+  useEffect(() => {
     let saved: Positions = {};
     try { saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}") ?? {}; } catch { /* Use defaults. */ }
-    let frame = window.requestAnimationFrame(() => arrange(saved));
-    const resize = () => {
-      window.cancelAnimationFrame(frame);
-      frame = window.requestAnimationFrame(() => arrange(positionsRef.current));
-    };
-    window.addEventListener("resize", resize);
-    return () => { window.cancelAnimationFrame(frame); window.removeEventListener("resize", resize); };
-  }, []);
+    const columns = Math.floor((window.innerWidth - GRID_LEFT * 2 + 12) / TILE_PITCH);
+    const perRow = Math.max(1, Math.floor(columns / 2));
+    sync("widgets", 0, widgetIds.map((id, index) => {
+      const fallback = { x: GRID_LEFT + (index % perRow) * TILE_PITCH * 2,
+        y: GRID_TOP + Math.floor(index / perRow) * TILE_PITCH * 2 };
+      const candidate = saved[id];
+      return { id: `widget-${id}`, span: 2, position: candidate && Number.isFinite(candidate.x) && Number.isFinite(candidate.y) ? candidate : fallback };
+    }));
+    return () => clear("widgets", 0);
+  }, [sync, clear]);
 
   function move(id: WidgetId, pos: Position, persist: boolean) {
-    const root = host.current;
-    const surface = root?.closest<HTMLElement>("[data-desktop-surface]");
-    const item = root?.querySelector<HTMLElement>(`[data-widget-id="${id}"]`);
-    if (!surface || !item) return;
-    const resolved = resolveNonOverlappingPosition(
-      { ...pos, width: item.offsetWidth, height: item.offsetHeight },
-      desktopObstacles(root!, `widget-${id}`), surface.clientWidth, surface.clientHeight, positionsRef.current[id]
-    );
-    updatePositions({ ...positionsRef.current, [id]: resolved }, persist);
+    const resolved = moveOnGrid(0, `widget-${id}`, pos);
+    if (!resolved) return;
+    positionsRef.current = { ...positionsRef.current, [id]: resolved };
+    if (persist) persistPositions();
   }
 
   function pointerDown(e: PointerEvent<HTMLDivElement>, id: WidgetId) {
-    const start = positionsRef.current[id];
+    const start = layouts[0]?.[`widget-${id}`]?.position;
     if (e.button !== 0 || !start) return;
     suppressClick.current = false;
     drag.current = { id, pointerX: e.clientX, pointerY: e.clientY, start, moved: false };
@@ -137,12 +119,12 @@ export default function DesktopWidgets() {
 
   function pointerEnd(e: PointerEvent<HTMLDivElement>) {
     setGridDragging(e.currentTarget, false);
-    if (drag.current?.moved) updatePositions(positionsRef.current, true);
+    if (drag.current?.moved) persistPositions();
     drag.current = null;
   }
 
   function card(id: WidgetId, title: string, content: ReactNode) {
-    const pos = positions[id];
+    const pos = layouts[0]?.[`widget-${id}`]?.position;
     return <div key={id} data-widget-id={id} data-desktop-item={pos ? `widget-${id}` : undefined}
       className={`${styles.widget} ${styles[id]}`} role="group" aria-label={`${title} widget. Use arrow keys to move.`}
       tabIndex={0} style={pos ? { left: pos.x, top: pos.y } : { visibility: "hidden" }}
@@ -150,12 +132,11 @@ export default function DesktopWidgets() {
       onPointerUp={pointerEnd} onPointerCancel={pointerEnd} onLostPointerCapture={pointerEnd}
       onClickCapture={(e) => { if (suppressClick.current) { e.preventDefault(); e.stopPropagation(); suppressClick.current = false; } }}
       onKeyDown={(e) => {
-        if (e.target !== e.currentTarget || !positionsRef.current[id]) return;
+        if (e.target !== e.currentTarget || !pos) return;
         const directions: Record<string, Position> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
         const direction = directions[e.key];
         if (!direction) return;
         e.preventDefault();
-        const pos = positionsRef.current[id]!;
         const step = e.shiftKey ? TILE_PITCH * 2 : TILE_PITCH;
         move(id, { x: pos.x + direction.x * step, y: pos.y + direction.y * step }, true);
       }}>

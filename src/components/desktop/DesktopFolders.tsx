@@ -4,9 +4,10 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useWindowManager } from "@/context/WindowManagerContext";
 import { projectSnapshot, readProjects, subscribeProjects, writeProjects, type Project } from "@/components/finder/finderData";
 import { openDirectory } from "@/components/overview/DesktopOverview";
-import { clampToBounds, desktopObstacles, findGridPosition, GRID_LEFT, GRID_TOP, resolveNonOverlappingPosition, TILE_PITCH } from "@/utils/collision";
+import { GRID_LEFT, GRID_TOP, TILE_PITCH } from "@/utils/collision";
+import { useDesktopGrid } from "@/context/DesktopGridContext";
 import type { Position } from "@/types/desktop";
-import DesktopItem, { ITEM_WIDTH, ITEM_HEIGHT } from "./DesktopItem";
+import DesktopItem from "./DesktopItem";
 
 const empty = () => "[]";
 
@@ -15,7 +16,7 @@ export default function DesktopFolders({ createOpen, onCreateClose }: { createOp
   const raw = useSyncExternalStore(subscribeProjects, projectSnapshot, empty);
   const projects = readProjects(raw);
   const folders = projects.filter((p) => p.kind === "folder" && p.desktop && !p.trashed && (p.desktopSpace ?? 0) === spaceId);
-  const [positions, setPositions] = useState<Record<string, Position>>({});
+  const { layouts, sync, clear, move: moveOnGrid } = useDesktopGrid();
   const [selected, setSelected] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [edit, setEdit] = useState<{ id: string; mode: "rename" | "move" } | null>(null);
@@ -25,26 +26,11 @@ export default function DesktopFolders({ createOpen, onCreateClose }: { createOp
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const entries = readProjects(raw).filter((p) => p.kind === "folder" && p.desktop && !p.trashed && (p.desktopSpace ?? 0) === spaceId);
-    function arrange() {
-      const surface = document.querySelector<HTMLElement>("[data-desktop-surface]");
-      if (!surface) return;
-      const obstacles = desktopObstacles(surface, entries.map((p) => p.id));
-      const next: Record<string, Position> = {};
-      entries.forEach((p, i) => {
-        const initial = p.position ?? { x: GRID_LEFT, y: GRID_TOP + i * TILE_PITCH };
-        const position = findGridPosition({ ...initial, width: ITEM_WIDTH, height: ITEM_HEIGHT },
-          obstacles, surface.clientWidth, surface.clientHeight);
-        if (position) {
-          next[p.id] = position;
-          obstacles.push({ ...position, width: ITEM_WIDTH, height: ITEM_HEIGHT });
-        }
-      });
-      setPositions(next);
-    }
-    arrange();
-    window.addEventListener("resize", arrange);
-    return () => window.removeEventListener("resize", arrange);
-  }, [raw, spaceId]);
+    sync("folders", spaceId, entries.map((p, i) => ({
+      id: p.id, span: 1, position: p.position ?? { x: GRID_LEFT, y: GRID_TOP + i * TILE_PITCH }
+    })));
+  }, [raw, spaceId, sync]);
+  useEffect(() => () => clear("folders", spaceId), [spaceId, clear]);
   useEffect(() => {
     if (!menu && !createOpen && !edit) return;
     function outside(event: PointerEvent) {
@@ -68,16 +54,9 @@ export default function DesktopFolders({ createOpen, onCreateClose }: { createOp
   }
   function closeEditor() { onCreateClose(); setEdit(null); setError(""); setName(""); }
   function open(id: string) { openApp("projects"); openDirectory(id); }
-  function positionFor(p: Project, i: number): Position {
-    return positions[p.id] ?? p.position ?? { x: 20 + Math.floor(i / 5) * 94, y: 44 + (i % 5) * 108 };
-  }
   function move(id: string, pos: Position, persist: boolean) {
-    const surface = document.querySelector<HTMLElement>("[data-desktop-surface]");
-    const bounded = surface ? resolveNonOverlappingPosition(
-      { ...pos, width: ITEM_WIDTH, height: ITEM_HEIGHT }, desktopObstacles(surface, id),
-      surface.clientWidth, surface.clientHeight, positions[id] ?? folders.find((p) => p.id === id)?.position
-    ) : clampToBounds(pos.x, pos.y, ITEM_WIDTH, ITEM_HEIGHT, window.innerWidth, window.innerHeight);
-    setPositions((prev) => ({ ...prev, [id]: bounded }));
+    const bounded = moveOnGrid(spaceId, id, pos);
+    if (!bounded) return;
     if (persist) save(projects.map((p) => p.id === id ? { ...p, position: bounded } : p));
   }
   function startEdit(id: string, mode: "rename" | "move") {
@@ -86,8 +65,8 @@ export default function DesktopFolders({ createOpen, onCreateClose }: { createOp
   }
   const editing = projects.find((p) => p.id === edit?.id);
   return <>
-    {folders.map((p, i) => <div key={p.id} style={{ display: "contents" }} onClick={(e) => e.stopPropagation()}>
-      <DesktopItem id={p.id} name={p.name} color={p.color ?? "blue"} position={positionFor(p, i)}
+    {folders.filter((p) => layouts[spaceId]?.[p.id]).map((p) => <div key={p.id} style={{ display: "contents" }} onClick={(e) => e.stopPropagation()}>
+      <DesktopItem id={p.id} name={p.name} color={p.color ?? "blue"} position={layouts[spaceId][p.id].position}
         isSelected={selected === p.id} onSelect={setSelected} onPositionChange={move}
         onDoubleClick={() => open(p.id)} onContextMenu={(x, y) => { setSelected(p.id); setMenu({ id: p.id, x, y }); }} />
     </div>)}
@@ -104,13 +83,8 @@ export default function DesktopFolders({ createOpen, onCreateClose }: { createOp
           e.preventDefault();
           if (createOpen && name.trim()) {
             const id = crypto.randomUUID();
-            const surface = document.querySelector<HTMLElement>("[data-desktop-surface]");
             const initial = { x: GRID_LEFT, y: GRID_TOP + folders.length * TILE_PITCH };
-            const position = surface ? findGridPosition(
-              { ...initial, width: ITEM_WIDTH, height: ITEM_HEIGHT }, desktopObstacles(surface, id),
-              surface.clientWidth, surface.clientHeight
-            ) : initial;
-            if (!position) { setError("No free desktop tile. Move a folder to Projects to free space."); return; }
+            const position = initial;
             if (save([...projects, { id, name: name.trim(), url: "", description: "", kind: "folder",
               trashed: false, desktop: true, desktopSpace: spaceId, position }])) { setName(""); closeEditor(); }
           } else if (edit && editing) {

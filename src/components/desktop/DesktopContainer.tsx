@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo, useRef, useSyncExternalStore } from "react";
-import { DesktopItemData, FolderColor, Position, Rect } from "@/types/desktop";
+import React, { useState, useEffect, useCallback, useRef, useSyncExternalStore } from "react";
+import { FolderColor, Position } from "@/types/desktop";
 import DesktopItem, { ITEM_WIDTH, ITEM_HEIGHT } from "./DesktopItem";
 import ContextMenu from "./ContextMenu";
 import InfoModal from "./InfoModal";
@@ -18,8 +18,8 @@ import { shortcuts } from "./desktopShortcuts";
 import Dock from "@/components/dock/Dock";
 import TopMenuBar from "@/components/menubar/TopMenuBar";
 import { useWindowManager } from "@/context/WindowManagerContext";
-import { DESKTOP_RIGHT_INSET, resolveNonOverlappingPosition, snapDesktopPosition } from "@/utils/collision";
-import { desktopObstacles } from "@/utils/collision";
+import { DESKTOP_RIGHT_INSET, snapDesktopPosition } from "@/utils/collision";
+import { DesktopGridProvider, useDesktopGrid } from "@/context/DesktopGridContext";
 
 const STORAGE_KEY_POS = "debajyoti_portfolio_projects_pos";
 const STORAGE_KEY_COLOR = "debajyoti_portfolio_projects_color";
@@ -79,6 +79,10 @@ function getStoredColor(): FolderColor {
 const emptySubscribe = () => () => {};
 
 export default function DesktopContainer() {
+  return <DesktopGridProvider><DesktopSurface /></DesktopGridProvider>;
+}
+
+function DesktopSurface() {
   const containerRef = useRef<HTMLDivElement>(null);
   const spacerRef = useRef<HTMLDivElement>(null);
 
@@ -93,7 +97,9 @@ export default function DesktopContainer() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // Projects folder state initialized lazily
-  const [projectsPosition, setProjectsPosition] = useState<Position>(getStoredPosition);
+  const [initialProjectsPosition] = useState<Position>(getStoredPosition);
+  const { layouts, sync, clear, move } = useDesktopGrid();
+  const projectsPosition = layouts[0]?.projects?.position;
   const [projectsColor, setProjectsColor] = useState<FolderColor>(getStoredColor);
 
   // Context menu state
@@ -113,6 +119,12 @@ export default function DesktopContainer() {
   const [overview, setOverview] = useState<OverviewMode | null>(null);
   const [createFolder, setCreateFolder] = useState(false);
   const closeOverview = useCallback(() => setOverview(null), []);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    sync("projects", 0, [{ id: "projects", position: initialProjectsPosition, span: 1 }]);
+    return () => clear("projects", 0);
+  }, [isHydrated, initialProjectsPosition, sync, clear]);
 
   useEffect(() => {
     if (!isHydrated) return;
@@ -158,75 +170,13 @@ export default function DesktopContainer() {
     return () => window.removeEventListener("keydown", handleShortcut);
   }, [openApp]);
 
-  // Handle window resize — safely clamp folder inside container viewport
-  useEffect(() => {
-    function handleResize() {
-      const containerEl = containerRef.current;
-      const containerWidth = containerEl ? containerEl.clientWidth : window.innerWidth;
-      const containerHeight = containerEl ? containerEl.clientHeight : window.innerHeight;
-
-      setProjectsPosition((prev) => resolveNonOverlappingPosition(
-          { ...prev, width: ITEM_WIDTH, height: ITEM_HEIGHT },
-          containerEl ? desktopObstacles(containerEl, "projects") : [],
-          containerWidth, containerHeight, prev
-        ));
-    }
-
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
-
-  // Prepare desktop item data list for non-overlap system
-  const desktopItems: DesktopItemData[] = useMemo(() => {
-    return [
-      {
-        id: "projects",
-        name: "Projects",
-        type: "folder",
-        color: projectsColor,
-        defaultPosition: { x: 48, y: 48 },
-        position: projectsPosition,
-        itemCount: 0,
-      },
-    ];
-  }, [projectsPosition, projectsColor]);
-
   // Handle drag updates and position persistence
   const handlePositionChange = useCallback(
     (id: string, newPos: Position, persist: boolean) => {
       if (id !== "projects") return;
 
-      const containerEl = containerRef.current;
-      const containerWidth = containerEl ? containerEl.clientWidth : window.innerWidth;
-      const containerHeight = containerEl ? containerEl.clientHeight : window.innerHeight;
-
-      // Extract obstacle rects from all other desktop items (ready for future folders)
-      const otherObstacles: Rect[] = desktopItems
-        .filter((item) => item.id !== id)
-        .map((item) => ({
-          x: item.position.x,
-          y: item.position.y,
-          width: ITEM_WIDTH,
-          height: ITEM_HEIGHT,
-        }));
-      if (containerEl) otherObstacles.push(...desktopObstacles(containerEl, id));
-
-      const finalPos = resolveNonOverlappingPosition(
-        {
-          x: newPos.x,
-          y: newPos.y,
-          width: ITEM_WIDTH,
-          height: ITEM_HEIGHT,
-        },
-        otherObstacles,
-        containerWidth,
-        containerHeight,
-        projectsPosition
-      );
-
-      setProjectsPosition(finalPos);
-
-      if (persist) {
+      const finalPos = move(0, id, newPos);
+      if (persist && finalPos) {
         try {
           localStorage.setItem(STORAGE_KEY_POS, JSON.stringify(finalPos));
         } catch {
@@ -234,7 +184,7 @@ export default function DesktopContainer() {
         }
       }
     },
-    [desktopItems, projectsPosition]
+    [move]
   );
 
   // Handle color change
@@ -249,19 +199,15 @@ export default function DesktopContainer() {
 
   // Handle reset position
   const handleResetPosition = useCallback(() => {
-    const surface = containerRef.current;
     const initial = getDefaultPosition();
-    const defaultPos = surface ? resolveNonOverlappingPosition(
-      { ...initial, width: ITEM_WIDTH, height: ITEM_HEIGHT }, desktopObstacles(surface, "projects"),
-      surface.clientWidth, surface.clientHeight, projectsPosition
-    ) : initial;
-    setProjectsPosition(defaultPos);
+    const defaultPos = move(0, "projects", initial);
+    if (!defaultPos) return;
     try {
       localStorage.setItem(STORAGE_KEY_POS, JSON.stringify(defaultPos));
     } catch {
       // ignore
     }
-  }, [projectsPosition]);
+  }, [move]);
 
   // Open context menu
   const handleContextMenuOpen = useCallback((x: number, y: number) => {
@@ -320,7 +266,7 @@ export default function DesktopContainer() {
       {spaceId === 0 && <DesktopWidgets />}
 
       {/* Desktop items (Projects folder) */}
-      {spaceId === 0 && <DesktopItem
+      {spaceId === 0 && projectsPosition && <DesktopItem
         id="projects"
         name="Projects"
         color={projectsColor}

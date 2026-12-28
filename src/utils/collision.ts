@@ -1,153 +1,82 @@
-import { Position, Rect } from "@/types/desktop";
+import type { Position, Rect } from "@/types/desktop";
 
-export const VIEWPORT_PADDING = 6;
-export const TOP_BAR_HEIGHT = 36;
-export const COLLISION_GAP = 12;
-export const DESKTOP_RIGHT_INSET = 20;
+export const TILE_SIZE = 88;
+export const TILE_GAP = 12;
+export const TILE_PITCH = TILE_SIZE + TILE_GAP;
+export const GRID_LEFT = 16;
+export const GRID_TOP = 48;
 export const DESKTOP_BOTTOM_INSET = 76;
+export const DESKTOP_RIGHT_INSET = GRID_LEFT;
+export const VIEWPORT_PADDING = GRID_LEFT;
 
-/** Read the other desktop items in the same coordinate space as their positions. */
+export function tileExtent(span: number) {
+  return span * TILE_SIZE + (span - 1) * TILE_GAP;
+}
+
 export function desktopObstacles(element: HTMLElement, excludeId: string | string[]): Rect[] {
   const desktop = element.closest<HTMLElement>("[data-desktop-surface]");
   if (!desktop) return [];
   const origin = desktop.getBoundingClientRect();
+  const excluded = Array.isArray(excludeId) ? excludeId : [excludeId];
   return Array.from(desktop.querySelectorAll<HTMLElement>("[data-desktop-item]"))
-    .filter((item) => !(Array.isArray(excludeId) ? excludeId : [excludeId]).includes(item.dataset.desktopItem ?? ""))
+    .filter((item) => !excluded.includes(item.dataset.desktopItem ?? ""))
     .map((item) => {
       const rect = item.getBoundingClientRect();
-      return { x: rect.left - origin.left, y: rect.top - origin.top, width: rect.width, height: rect.height };
+      return { x: rect.left - origin.left + desktop.scrollLeft, y: rect.top - origin.top + desktop.scrollTop, width: rect.width, height: rect.height };
     });
 }
 
-export function snapDesktopPosition(
-  position: Position, width: number, height: number, containerWidth: number, containerHeight: number
-): Position {
-  const right = Math.max(VIEWPORT_PADDING, containerWidth - width - DESKTOP_RIGHT_INSET);
-  const column = Math.max(0, Math.round((right - position.x) / (width + 16)));
-  const row = Math.max(0, Math.round((position.y - 48) / (height + 8)));
-  return clampToBounds(right - column * (width + 16), 48 + row * (height + 8),
-    width, height, containerWidth, containerHeight);
+export function setGridDragging(element: HTMLElement, active: boolean) {
+  const desktop = element.closest<HTMLElement>("[data-desktop-surface]");
+  if (desktop) {
+    if (active) desktop.dataset.gridDragging = "true";
+    else delete desktop.dataset.gridDragging;
+  }
 }
 
-/**
- * Clamps a rectangular desktop item inside the container boundaries.
- * Guarantees that the entire item (icon + label + padding) stays inside the viewport
- * and below the top menu bar.
- */
 export function clampToBounds(
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  containerWidth: number,
-  containerHeight: number,
-  padding = VIEWPORT_PADDING
+  x: number, y: number, width: number, height: number,
+  containerWidth: number, containerHeight: number
 ): Position {
-  const minX = padding;
-  const minY = padding + TOP_BAR_HEIGHT;
-  const maxX = Math.max(minX, containerWidth - width - padding);
-  const maxY = Math.max(minY, containerHeight - height - DESKTOP_BOTTOM_INSET);
-
   return {
-    x: Math.min(Math.max(x, minX), maxX),
-    y: Math.min(Math.max(y, minY), maxY),
+    x: Math.max(GRID_LEFT, Math.min(x, containerWidth - GRID_LEFT - width)),
+    y: Math.max(GRID_TOP, Math.min(y, containerHeight - height - DESKTOP_BOTTOM_INSET)),
   };
 }
 
-/**
- * Checks if two bounding boxes overlap, including an optional buffer gap.
- */
-export function checkOverlap(rectA: Rect, rectB: Rect, gap = COLLISION_GAP): boolean {
-  return (
-    rectA.x < rectB.x + rectB.width + gap &&
-    rectA.x + rectA.width + gap > rectB.x &&
-    rectA.y < rectB.y + rectB.height + gap &&
-    rectA.y + rectA.height + gap > rectB.y
-  );
+function overlaps(a: Rect, b: Rect) {
+  return a.x < b.x + b.width + TILE_GAP && a.x + a.width + TILE_GAP > b.x &&
+    a.y < b.y + b.height + TILE_GAP && a.y + a.height + TILE_GAP > b.y;
 }
 
-/**
- * Checks if a target rectangle collides with any other rectangles in the list.
- */
-export function hasAnyCollision(target: Rect, obstacles: Rect[], gap = COLLISION_GAP): boolean {
-  return obstacles.some((obstacle) => checkOverlap(target, obstacle, gap));
-}
-
-/**
- * Finds the nearest non-overlapping position if a collision occurs.
- * If no non-overlapping position is found nearby, falls back to fallbackPos or clamped position.
- */
-export function resolveNonOverlappingPosition(
-  target: Rect,
-  obstacles: Rect[],
-  containerWidth: number,
-  containerHeight: number,
-  fallbackPos?: Position,
-  padding = VIEWPORT_PADDING
-): Position {
-  const clamped = clampToBounds(
-    target.x,
-    target.y,
-    target.width,
-    target.height,
-    containerWidth,
-    containerHeight,
-    padding
-  );
-
-  const testRect: Rect = { ...target, ...clamped };
-
-  if (!hasAnyCollision(testRect, obstacles)) {
-    return clamped;
-  }
-
-  // Try the edges of occupied rectangles and the viewport first. This also
-  // finds free space beyond the local spiral on large desktops.
-  const xs = [clamped.x, padding, containerWidth - target.width - padding,
-    ...obstacles.flatMap((r) => [r.x - target.width - COLLISION_GAP, r.x + r.width + COLLISION_GAP])];
-  const ys = [clamped.y, padding + TOP_BAR_HEIGHT, containerHeight - target.height - DESKTOP_BOTTOM_INSET,
-    ...obstacles.flatMap((r) => [r.y - target.height - COLLISION_GAP, r.y + r.height + COLLISION_GAP])];
-  const candidates = xs.flatMap((x) => ys.map((y) =>
-    clampToBounds(x, y, target.width, target.height, containerWidth, containerHeight, padding)));
-  candidates.sort((a, b) => Math.hypot(a.x - clamped.x, a.y - clamped.y) -
-    Math.hypot(b.x - clamped.x, b.y - clamped.y));
-  const free = candidates.find((p) => !hasAnyCollision({ ...target, ...p }, obstacles));
-  if (free) return free;
-
-  // If there is a collision, search in concentric spirals for the nearest free position
-  const step = 16;
-  const maxSearchRadius = 300;
-
-  for (let r = step; r <= maxSearchRadius; r += step) {
-    const angleSteps = Math.max(8, Math.floor((2 * Math.PI * r) / step));
-    for (let i = 0; i < angleSteps; i++) {
-      const angle = (i * 2 * Math.PI) / angleSteps;
-      const candidateX = clamped.x + Math.round(r * Math.cos(angle));
-      const candidateY = clamped.y + Math.round(r * Math.sin(angle));
-
-      const candidateClamped = clampToBounds(
-        candidateX,
-        candidateY,
-        target.width,
-        target.height,
-        containerWidth,
-        containerHeight,
-        padding
-      );
-
-      const candidateRect: Rect = {
-        x: candidateClamped.x,
-        y: candidateClamped.y,
-        width: target.width,
-        height: target.height,
-      };
-
-      if (!hasAnyCollision(candidateRect, obstacles)) {
-        return candidateClamped;
-      }
+/** Find the nearest available tile origin for an item of any tile span. */
+export function findGridPosition(target: Rect, obstacles: Rect[], width: number, height: number): Position | null {
+  const columns = Math.floor((width - GRID_LEFT * 2 + TILE_GAP) / TILE_PITCH);
+  const spanX = Math.round((target.width + TILE_GAP) / TILE_PITCH);
+  const spanY = Math.round((target.height + TILE_GAP) / TILE_PITCH);
+  // Extend the scrollable grid when the visible desktop is full.
+  const occupiedBottom = Math.max(GRID_TOP, ...obstacles.map((item) => item.y + item.height));
+  const gridBottom = Math.max(height - DESKTOP_BOTTOM_INSET, occupiedBottom + TILE_PITCH * spanY);
+  const rows = Math.floor((gridBottom - GRID_TOP + TILE_GAP) / TILE_PITCH);
+  let best: Position | null = null;
+  let distance = Infinity;
+  for (let row = 0; row <= rows - spanY; row++) {
+    for (let col = 0; col <= columns - spanX; col++) {
+      const position = { x: GRID_LEFT + col * TILE_PITCH, y: GRID_TOP + row * TILE_PITCH };
+      if (obstacles.some((obstacle) => overlaps({ ...target, ...position }, obstacle))) continue;
+      const d = (position.x - target.x) ** 2 + (position.y - target.y) ** 2;
+      if (d < distance) { best = position; distance = d; }
     }
   }
+  return best;
+}
 
-  // Fallback to previous position or clamped position
-  return fallbackPos || clamped;
+export function snapDesktopPosition(position: Position, width: number, height: number, containerWidth: number, containerHeight: number): Position {
+  return findGridPosition({ ...position, width, height }, [], containerWidth, containerHeight) ?? { x: GRID_LEFT, y: GRID_TOP };
+}
+
+export function resolveNonOverlappingPosition(
+  target: Rect, obstacles: Rect[], width: number, height: number, fallback?: Position
+): Position {
+  return findGridPosition(target, obstacles, width, height) ?? fallback ?? { x: GRID_LEFT, y: GRID_TOP };
 }

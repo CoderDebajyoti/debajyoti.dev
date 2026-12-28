@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 import { useWindowManager } from "@/context/WindowManagerContext";
 import { usePreferences } from "@/context/Preferences";
 import { eventsOnDay, getEventsSnapshot, parseEvents, subscribeEvents } from "@/components/calendar/calendarData";
-import { desktopObstacles, resolveNonOverlappingPosition } from "@/utils/collision";
+import { desktopObstacles, GRID_LEFT, GRID_TOP, setGridDragging, TILE_PITCH, tileExtent, resolveNonOverlappingPosition } from "@/utils/collision";
 import type { Position, Rect } from "@/types/desktop";
 import styles from "./DesktopWidgets.module.css";
 
@@ -74,12 +74,12 @@ export default function DesktopWidgets() {
       if (!root || !surface) return;
       const obstacles: Rect[] = desktopObstacles(root, widgetIds.map((id) => `widget-${id}`));
       const next: Positions = {};
-      const compact = window.matchMedia("(max-width: 520px)").matches;
-      const size = compact ? 144 : 170;
-      const gap = 12;
+      const size = tileExtent(2);
+      const columns = Math.floor((surface.clientWidth - GRID_LEFT * 2 + 12) / TILE_PITCH);
+      const widgetsPerRow = Math.max(1, Math.floor(columns / 2));
       widgetIds.forEach((id, index) => {
-        const defaultPos = compact ? { x: 12, y: 46 + index * (size + gap) } :
-          { x: 24 + index * (size + gap), y: 52 };
+        const defaultPos = { x: GRID_LEFT + (index % widgetsPerRow) * TILE_PITCH * 2,
+          y: GRID_TOP + Math.floor(index / widgetsPerRow) * TILE_PITCH * 2 };
         const candidate = saved[id];
         const pos = candidate && Number.isFinite(candidate.x) && Number.isFinite(candidate.y) ? candidate : defaultPos;
         const resolved = resolveNonOverlappingPosition({ ...pos, width: size, height: size }, obstacles,
@@ -91,10 +91,13 @@ export default function DesktopWidgets() {
     }
     let saved: Positions = {};
     try { saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}") ?? {}; } catch { /* Use defaults. */ }
-    arrange(saved);
-    const resize = () => arrange(positionsRef.current);
+    let frame = window.requestAnimationFrame(() => arrange(saved));
+    const resize = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => arrange(positionsRef.current));
+    };
     window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
+    return () => { window.cancelAnimationFrame(frame); window.removeEventListener("resize", resize); };
   }, []);
 
   function move(id: WidgetId, pos: Position, persist: boolean) {
@@ -126,12 +129,14 @@ export default function DesktopWidgets() {
     if (!current.moved) {
       current.moved = true;
       suppressClick.current = true;
+      setGridDragging(e.currentTarget, true);
       e.currentTarget.setPointerCapture(e.pointerId);
     }
     move(current.id, { x: current.start.x + dx, y: current.start.y + dy }, false);
   }
 
-  function pointerEnd() {
+  function pointerEnd(e: PointerEvent<HTMLDivElement>) {
+    setGridDragging(e.currentTarget, false);
     if (drag.current?.moved) updatePositions(positionsRef.current, true);
     drag.current = null;
   }
@@ -151,7 +156,7 @@ export default function DesktopWidgets() {
         if (!direction) return;
         e.preventDefault();
         const pos = positionsRef.current[id]!;
-        const step = e.shiftKey ? 24 : 8;
+        const step = e.shiftKey ? TILE_PITCH * 2 : TILE_PITCH;
         move(id, { x: pos.x + direction.x * step, y: pos.y + direction.y * step }, true);
       }}>
       <span className={styles.grip} title="Drag to move" aria-hidden="true">⠿</span>

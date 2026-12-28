@@ -4,8 +4,8 @@
   position: absolute;
   z-index: 2;
   box-sizing: border-box;
-  width: 170px;
-  height: 170px;
+  width: 188px;
+  height: 188px;
   overflow: hidden;
   border-radius: 25px;
   box-shadow: 0 5px 14px #00000020, 0 1px 3px #00000016;
@@ -67,7 +67,7 @@
   font-weight: 600;
 }
 .statusDot { width: 7px; height: 7px; border-radius: 50%; background: #8cc9ff; }
-.clockFace { width: 96px; height: 96px; filter: drop-shadow(0 2px 4px #0004); }
+.clockFace { width: 108px; height: 108px; filter: drop-shadow(0 2px 4px #0004); }
 .time { font-size: 17px; font-weight: 600; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
 
 .calendar { background: #faf9f7; color: #27272c; border: 1px solid #0000000c; }
@@ -90,23 +90,11 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
   justify-items: center;
   align-items: center;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
-.grid > span { display: grid; place-items: center; width: 17px; height: 17px; }
+.grid > span { display: grid; place-items: center; width: 20px; height: 20px; }
 .weekday { color: #85858e; font-size: 9px; font-weight: 600; }
 .today { border-radius: 50%; background: #df4545; color: white; font-weight: 700; }
 .agenda { font-size: 10px; color: #777780; font-weight: 600; }
-
-@media (max-width: 520px) {
-  .widget { width: 144px; height: 144px; border-radius: 21px; }
-  .clock { padding: 9px 9px 8px; }
-  .clockFace { width: 78px; height: 78px; }
-  .calendarButton { padding: 9px 9px 8px; }
-  .grid > span { width: 15px; height: 15px; }
-  .month { font-size: 14px; }
-  .time { font-size: 15px; }
-  .githubLink { padding: 12px 10px 10px; }
-  .githubName { font-size: 15px; }
-}

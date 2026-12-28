@@ -3,15 +3,17 @@
 import React, { useRef, useState, useCallback, useEffect } from "react";
 import { FolderColor, Position } from "@/types/desktop";
 import FolderIcon from "./FolderIcon";
-import { clampToBounds, snapDesktopPosition, VIEWPORT_PADDING } from "@/utils/collision";
+import { clampToBounds, setGridDragging, snapDesktopPosition, TILE_PITCH, TILE_SIZE } from "@/utils/collision";
 
-export const ITEM_WIDTH = 88;
-export const ITEM_HEIGHT = 108;
+export const ITEM_WIDTH = TILE_SIZE;
+export const ITEM_HEIGHT = TILE_SIZE;
 
 export interface DesktopItemProps {
   id: string;
   name: string;
   color: FolderColor;
+  kind?: "folder" | "app";
+  icon?: React.ReactNode;
   position: Position;
   isSelected: boolean;
   onSelect: (id: string) => void;
@@ -24,6 +26,8 @@ export default function DesktopItem({
   id,
   name,
   color,
+  kind = "folder",
+  icon,
   position,
   isSelected,
   onSelect,
@@ -84,9 +88,9 @@ export default function DesktopItem({
     const itemEl = itemRef.current;
     const folderWidth = itemEl ? itemEl.offsetWidth : ITEM_WIDTH;
     const folderHeight = itemEl ? itemEl.offsetHeight : ITEM_HEIGHT;
-    const containerEl = itemEl?.parentElement;
+    const containerEl = itemEl?.closest<HTMLElement>("[data-desktop-surface]");
     const containerWidth = containerEl ? containerEl.clientWidth : window.innerWidth;
-    const containerHeight = containerEl ? containerEl.clientHeight : window.innerHeight;
+    const containerHeight = containerEl ? Math.max(containerEl.clientHeight, containerEl.scrollHeight) : window.innerHeight;
 
     return { folderWidth, folderHeight, containerWidth, containerHeight };
   }, []);
@@ -144,6 +148,7 @@ export default function DesktopItem({
     if (!hasMovedRef.current && distance > 4) {
       hasMovedRef.current = true;
       setIsDragging(true);
+      setGridDragging(e.currentTarget, true);
       clearLongPress();
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -168,8 +173,7 @@ export default function DesktopItem({
         folderWidth,
         folderHeight,
         containerWidth,
-        containerHeight,
-        VIEWPORT_PADDING
+        containerHeight
       );
 
       onPositionChange(id, clamped, false);
@@ -178,6 +182,7 @@ export default function DesktopItem({
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     clearLongPress();
+    setGridDragging(e.currentTarget, false);
 
     if (!isPointerDownRef.current) {
       return;
@@ -211,8 +216,7 @@ export default function DesktopItem({
         folderWidth,
         folderHeight,
         containerWidth,
-        containerHeight,
-        VIEWPORT_PADDING
+        containerHeight
       );
 
       // Persist to localStorage via parent
@@ -229,7 +233,8 @@ export default function DesktopItem({
     }
   };
 
-  const handlePointerCancel = () => {
+  const handlePointerCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+    setGridDragging(e.currentTarget, false);
     clearLongPress();
     isPointerDownRef.current = false;
     hasMovedRef.current = false;
@@ -237,6 +242,7 @@ export default function DesktopItem({
   };
 
   const handleContextMenu = (e: React.MouseEvent) => {
+    setGridDragging(e.currentTarget as HTMLElement, false);
     e.preventDefault();
     e.stopPropagation();
     clearLongPress();
@@ -253,7 +259,7 @@ export default function DesktopItem({
       data-desktop-item={id}
       role="button"
       tabIndex={0}
-      aria-label={`${name} folder`}
+      aria-label={`${name} ${kind === "folder" ? "folder" : "app shortcut"}`}
       aria-pressed={isSelected}
       data-selected={isSelected}
       style={{
@@ -262,10 +268,10 @@ export default function DesktopItem({
         height: `${ITEM_HEIGHT}px`,
         touchAction: "none",
       }}
-      className={`absolute top-0 left-0 flex flex-col items-center justify-center p-2 rounded-xl cursor-default select-none transition-transform will-change-transform ${
+      className={`absolute top-0 left-0 flex flex-col items-center justify-center p-1 rounded-xl cursor-default select-none ${
         isDragging
-          ? "cursor-grabbing opacity-90 z-40 transition-none"
-          : "duration-150 z-10"
+          ? "cursor-grabbing opacity-90 z-40"
+          : "z-10"
       }`}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -276,6 +282,11 @@ export default function DesktopItem({
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
           onDoubleClick();
+        } else if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+          event.preventDefault();
+          const dx = event.key === "ArrowLeft" ? -TILE_PITCH : event.key === "ArrowRight" ? TILE_PITCH : 0;
+          const dy = event.key === "ArrowUp" ? -TILE_PITCH : event.key === "ArrowDown" ? TILE_PITCH : 0;
+          onPositionChange(id, { x: position.x + dx, y: position.y + dy }, true);
         } else if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
           event.preventDefault();
           const rect = event.currentTarget.getBoundingClientRect();
@@ -296,7 +307,7 @@ export default function DesktopItem({
             : ""
         }`}
       >
-        <FolderIcon color={color} size={68} />
+          {icon ?? <FolderIcon color={color} size={54} />}
       </div>
 
       {/* Label underneath icon */}

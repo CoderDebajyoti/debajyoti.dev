@@ -11,13 +11,14 @@ import Finder from "@/components/finder/Finder";
 import Settings from "@/components/settings/Settings";
 import DesktopMenu from "./DesktopMenu";
 import DesktopFolders from "./DesktopFolders";
+import DesktopAppShortcuts, { addDesktopAppEvent } from "./DesktopAppShortcuts";
 import DesktopWidgets from "@/components/widgets/DesktopWidgets";
 import DesktopOverview, { type OverviewMode } from "@/components/overview/DesktopOverview";
 import { shortcuts } from "./desktopShortcuts";
 import Dock from "@/components/dock/Dock";
 import TopMenuBar from "@/components/menubar/TopMenuBar";
 import { useWindowManager } from "@/context/WindowManagerContext";
-import { clampToBounds, DESKTOP_RIGHT_INSET, resolveNonOverlappingPosition, VIEWPORT_PADDING } from "@/utils/collision";
+import { DESKTOP_RIGHT_INSET, resolveNonOverlappingPosition, snapDesktopPosition } from "@/utils/collision";
 import { desktopObstacles } from "@/utils/collision";
 
 const STORAGE_KEY_POS = "debajyoti_portfolio_projects_pos";
@@ -25,7 +26,8 @@ const STORAGE_KEY_COLOR = "debajyoti_portfolio_projects_color";
 
 function getDefaultPosition(): Position {
   if (typeof window === "undefined") return { x: 48, y: 48 };
-  return { x: Math.max(VIEWPORT_PADDING, window.innerWidth - ITEM_WIDTH - DESKTOP_RIGHT_INSET), y: 48 };
+  return snapDesktopPosition({ x: window.innerWidth - ITEM_WIDTH - DESKTOP_RIGHT_INSET, y: 48 },
+    ITEM_WIDTH, ITEM_HEIGHT, window.innerWidth, window.innerHeight);
 }
 
 function getStoredPosition(): Position {
@@ -41,14 +43,12 @@ function getStoredPosition(): Position {
         typeof parsed.x === "number" &&
         typeof parsed.y === "number"
       ) {
-        return clampToBounds(
-          parsed.x,
-          parsed.y,
+        return snapDesktopPosition(
+          parsed,
           ITEM_WIDTH,
           ITEM_HEIGHT,
           window.innerWidth,
-          window.innerHeight,
-          VIEWPORT_PADDING
+          window.innerHeight
         );
       }
     }
@@ -80,6 +80,7 @@ const emptySubscribe = () => () => {};
 
 export default function DesktopContainer() {
   const containerRef = useRef<HTMLDivElement>(null);
+  const spacerRef = useRef<HTMLDivElement>(null);
 
   const { openApp, spaceId } = useWindowManager();
 
@@ -114,6 +115,27 @@ export default function DesktopContainer() {
   const closeOverview = useCallback(() => setOverview(null), []);
 
   useEffect(() => {
+    if (!isHydrated) return;
+    const surface = containerRef.current;
+    const spacer = spacerRef.current;
+    if (!surface || !spacer) return;
+    const measure = () => {
+      const origin = surface.getBoundingClientRect();
+      const bottom = Math.max(surface.clientHeight, ...Array.from(surface.querySelectorAll<HTMLElement>("[data-desktop-item]"),
+        (item) => item.getBoundingClientRect().bottom - origin.top + surface.scrollTop + 76));
+      spacer.style.height = `${Math.ceil(bottom)}px`;
+      surface.style.setProperty("--desktop-grid-height", `${Math.ceil(bottom - 48 - 76)}px`);
+    };
+    const observer = new MutationObserver((records) => {
+      if (records.some((record) => record.target !== spacer && record.target !== surface)) measure();
+    });
+    observer.observe(surface, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "data-desktop-item"] });
+    window.addEventListener("resize", measure);
+    measure();
+    return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
+  }, [isHydrated]);
+
+  useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
       if (event.repeat) return;
       if (((event.metaKey || event.ctrlKey) && event.code === "Space") || event.key === "F3") {
@@ -138,23 +160,16 @@ export default function DesktopContainer() {
 
   // Handle window resize — safely clamp folder inside container viewport
   useEffect(() => {
-    let previousWidth = window.innerWidth;
     function handleResize() {
-      const oldWidth = previousWidth;
       const containerEl = containerRef.current;
       const containerWidth = containerEl ? containerEl.clientWidth : window.innerWidth;
       const containerHeight = containerEl ? containerEl.clientHeight : window.innerHeight;
 
-      setProjectsPosition((prev) => {
-        const x = oldWidth - prev.x - ITEM_WIDTH <= DESKTOP_RIGHT_INSET + 2
-          ? containerWidth - ITEM_WIDTH - DESKTOP_RIGHT_INSET : prev.x;
-        return resolveNonOverlappingPosition(
-          { x, y: prev.y, width: ITEM_WIDTH, height: ITEM_HEIGHT },
+      setProjectsPosition((prev) => resolveNonOverlappingPosition(
+          { ...prev, width: ITEM_WIDTH, height: ITEM_HEIGHT },
           containerEl ? desktopObstacles(containerEl, "projects") : [],
           containerWidth, containerHeight, prev
-        );
-      });
-      previousWidth = containerWidth;
+        ));
     }
 
     window.addEventListener("resize", handleResize);
@@ -206,8 +221,7 @@ export default function DesktopContainer() {
         otherObstacles,
         containerWidth,
         containerHeight,
-        projectsPosition,
-        VIEWPORT_PADDING
+        projectsPosition
       );
 
       setProjectsPosition(finalPos);
@@ -278,7 +292,7 @@ export default function DesktopContainer() {
     <div
       ref={containerRef}
       data-desktop-surface
-      className="absolute inset-0 w-full h-full overflow-hidden select-none z-10"
+      className="desktop-surface absolute inset-0 w-full h-full overflow-y-auto overflow-x-hidden select-none z-10"
       onClick={handleBackgroundClick}
       onContextMenu={(event) => {
         if (event.target !== event.currentTarget) return;
@@ -287,6 +301,7 @@ export default function DesktopContainer() {
         setDesktopMenu({ x: event.clientX, y: event.clientY });
       }}
     >
+      <div ref={spacerRef} aria-hidden="true" style={{ width: 1, pointerEvents: "none" }} />
       {/* Step 4: Top OS-Style Menu Bar */}
       <TopMenuBar onSpotlight={() => setOverview("spotlight")} onMission={() => setOverview("mission")} />
       <Calculator />
@@ -297,9 +312,11 @@ export default function DesktopContainer() {
       <Settings />
       {desktopMenu && <DesktopMenu position={desktopMenu} onClose={() => setDesktopMenu(null)}
         onOpen={(app) => { openApp(app); setDesktopMenu(null); }}
+        onAddApp={(app) => { window.dispatchEvent(new CustomEvent(addDesktopAppEvent, { detail: app })); setDesktopMenu(null); }}
         onNewFolder={() => { setCreateFolder(true); setDesktopMenu(null); }}
         onReset={() => { handleResetPosition(); setDesktopMenu(null); }} />}
       <DesktopFolders createOpen={createFolder} onCreateClose={() => setCreateFolder(false)} />
+      <DesktopAppShortcuts />
       {spaceId === 0 && <DesktopWidgets />}
 
       {/* Desktop items (Projects folder) */}

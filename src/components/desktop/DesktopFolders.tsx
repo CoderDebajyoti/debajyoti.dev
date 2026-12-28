@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useWindowManager } from "@/context/WindowManagerContext";
 import { projectSnapshot, readProjects, subscribeProjects, writeProjects, type Project } from "@/components/finder/finderData";
 import { openDirectory } from "@/components/overview/DesktopOverview";
-import { clampToBounds, desktopObstacles, resolveNonOverlappingPosition, VIEWPORT_PADDING } from "@/utils/collision";
+import { clampToBounds, desktopObstacles, findGridPosition, GRID_LEFT, GRID_TOP, resolveNonOverlappingPosition, TILE_PITCH } from "@/utils/collision";
 import type { Position } from "@/types/desktop";
 import DesktopItem, { ITEM_WIDTH, ITEM_HEIGHT } from "./DesktopItem";
 
@@ -23,6 +23,28 @@ export default function DesktopFolders({ createOpen, onCreateClose }: { createOp
   const [destination, setDestination] = useState("projects");
   const [error, setError] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const entries = readProjects(raw).filter((p) => p.kind === "folder" && p.desktop && !p.trashed && (p.desktopSpace ?? 0) === spaceId);
+    function arrange() {
+      const surface = document.querySelector<HTMLElement>("[data-desktop-surface]");
+      if (!surface) return;
+      const obstacles = desktopObstacles(surface, entries.map((p) => p.id));
+      const next: Record<string, Position> = {};
+      entries.forEach((p, i) => {
+        const initial = p.position ?? { x: GRID_LEFT, y: GRID_TOP + i * TILE_PITCH };
+        const position = findGridPosition({ ...initial, width: ITEM_WIDTH, height: ITEM_HEIGHT },
+          obstacles, surface.clientWidth, surface.clientHeight);
+        if (position) {
+          next[p.id] = position;
+          obstacles.push({ ...position, width: ITEM_WIDTH, height: ITEM_HEIGHT });
+        }
+      });
+      setPositions(next);
+    }
+    arrange();
+    window.addEventListener("resize", arrange);
+    return () => window.removeEventListener("resize", arrange);
+  }, [raw, spaceId]);
   useEffect(() => {
     if (!menu && !createOpen && !edit) return;
     function outside(event: PointerEvent) {
@@ -54,7 +76,7 @@ export default function DesktopFolders({ createOpen, onCreateClose }: { createOp
     const bounded = surface ? resolveNonOverlappingPosition(
       { ...pos, width: ITEM_WIDTH, height: ITEM_HEIGHT }, desktopObstacles(surface, id),
       surface.clientWidth, surface.clientHeight, positions[id] ?? folders.find((p) => p.id === id)?.position
-    ) : clampToBounds(pos.x, pos.y, ITEM_WIDTH, ITEM_HEIGHT, window.innerWidth, window.innerHeight, VIEWPORT_PADDING);
+    ) : clampToBounds(pos.x, pos.y, ITEM_WIDTH, ITEM_HEIGHT, window.innerWidth, window.innerHeight);
     setPositions((prev) => ({ ...prev, [id]: bounded }));
     if (persist) save(projects.map((p) => p.id === id ? { ...p, position: bounded } : p));
   }
@@ -83,11 +105,12 @@ export default function DesktopFolders({ createOpen, onCreateClose }: { createOp
           if (createOpen && name.trim()) {
             const id = crypto.randomUUID();
             const surface = document.querySelector<HTMLElement>("[data-desktop-surface]");
-            const initial = { x: 20 + Math.floor(folders.length / 5) * 94, y: 44 + (folders.length % 5) * 108 };
-            const position = surface ? resolveNonOverlappingPosition(
+            const initial = { x: GRID_LEFT, y: GRID_TOP + folders.length * TILE_PITCH };
+            const position = surface ? findGridPosition(
               { ...initial, width: ITEM_WIDTH, height: ITEM_HEIGHT }, desktopObstacles(surface, id),
               surface.clientWidth, surface.clientHeight
             ) : initial;
+            if (!position) { setError("No free desktop tile. Move a folder to Projects to free space."); return; }
             if (save([...projects, { id, name: name.trim(), url: "", description: "", kind: "folder",
               trashed: false, desktop: true, desktopSpace: spaceId, position }])) { setName(""); closeEditor(); }
           } else if (edit && editing) {

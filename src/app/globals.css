@@ -1,5 +1,23 @@
 @import "tailwindcss";
 
+.desktop-surface { scrollbar-width: none; }
+.desktop-surface::-webkit-scrollbar { display: none; }
+
+[data-desktop-surface][data-grid-dragging="true"]::before {
+  content: "";
+  position: absolute;
+  top: 48px;
+  left: 16px;
+  right: 16px;
+  height: var(--desktop-grid-height, calc(100% - 124px));
+  z-index: 1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, #ffffff45 1px, transparent 1px, transparent 87px, #ffffff45 87px, #ffffff45 88px, transparent 88px),
+    linear-gradient(to bottom, #ffffff45 1px, transparent 1px, transparent 87px, #ffffff45 87px, #ffffff45 88px, transparent 88px);
+  background-size: 100px 100px;
+}
+
 @variant dark (&:where(.dark, .dark *));
 
 :root {

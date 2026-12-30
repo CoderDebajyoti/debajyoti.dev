@@ -9,6 +9,8 @@ import Calculator from "@/components/calculator/Calculator";
 import Calendar from "@/components/calendar/Calendar";
 import Finder from "@/components/finder/Finder";
 import Settings from "@/components/settings/Settings";
+import Notes from "@/components/notes/Notes";
+import Reminders from "@/components/reminders/Reminders";
 import DesktopMenu from "./DesktopMenu";
 import DesktopFolders from "./DesktopFolders";
 import DesktopAppShortcuts, { addDesktopAppEvent } from "./DesktopAppShortcuts";
@@ -256,6 +258,8 @@ function DesktopSurface() {
       <Finder id="projects" />
       <Finder id="trash" />
       <Settings />
+      <Notes />
+      <Reminders />
       {desktopMenu && <DesktopMenu position={desktopMenu} onClose={() => setDesktopMenu(null)}
         onOpen={(app) => { openApp(app); setDesktopMenu(null); }}
         onAddApp={(app) => { window.dispatchEvent(new CustomEvent(addDesktopAppEvent, { detail: app })); setDesktopMenu(null); }}

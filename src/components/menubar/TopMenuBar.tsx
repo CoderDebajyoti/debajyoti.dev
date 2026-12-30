@@ -84,6 +84,8 @@ export default function TopMenuBar({ onSpotlight, onMission }: { onSpotlight: ()
       label: "Calculator",
       onClick: () => openApp("calculator"),
     },
+    { id: "open-notes", label: "Notes", onClick: () => openApp("notes") },
+    { id: "open-reminders", label: "Reminders", onClick: () => openApp("reminders") },
     { id: "div-2", label: "", isDivider: true },
     {
       id: "calendar",

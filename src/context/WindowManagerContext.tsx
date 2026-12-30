@@ -14,12 +14,14 @@ import { animateWindowExit, animateWindowResize } from "@/utils/windowMotion";
 
 const STORAGE_KEY_REORDERABLE_ORDER = "debajyoti_portfolio_dock_order";
 
-export const DEFAULT_REORDERABLE_APP_IDS = ["calendar", "calculator", "settings"];
+export const DEFAULT_REORDERABLE_APP_IDS = ["calendar", "calculator", "notes", "reminders", "settings"];
 
 export const ALL_APPS: Record<string, DockApp> = {
   finder: { id: "finder", name: "Finder", isPinned: true },
   calendar: { id: "calendar", name: "Calendar", isPinned: true },
   calculator: { id: "calculator", name: "Calculator", isPinned: true },
+  notes: { id: "notes", name: "Notes", isPinned: true },
+  reminders: { id: "reminders", name: "Reminders", isPinned: true },
   settings: { id: "settings", name: "Settings", isPinned: true },
   trash: { id: "trash", name: "Trash", isPinned: true },
   projects: { id: "projects", name: "Projects", isPinned: false, canBeClosed: true },

@@ -272,6 +272,23 @@ export function CalculatorIcon({ size = 48, className = "" }: AppIconProps) {
   );
 }
 
+export function NotesIcon({ size = 48, className = "" }: AppIconProps) {
+  return <svg width={size} height={size} viewBox="0 0 48 48" className={className} aria-hidden="true">
+    <defs><linearGradient id="notes-paper" x2="0" y2="1"><stop stopColor="#fff" /><stop offset="1" stopColor="#e8e8ec" /></linearGradient></defs>
+    <rect x="3" y="3" width="42" height="42" rx="10" fill="url(#notes-paper)" />
+    <path d="M4 13h40" stroke="#f2c94c" strokeWidth="8" />
+    <path d="M12 23h24M12 29h24M12 35h17" stroke="#aeb3bf" strokeWidth="2" strokeLinecap="round" />
+  </svg>;
+}
+
+export function RemindersIcon({ size = 48, className = "" }: AppIconProps) {
+  return <svg width={size} height={size} viewBox="0 0 48 48" className={className} aria-hidden="true">
+    <rect x="3" y="3" width="42" height="42" rx="10" fill="#fff" />
+    <path d="M12 15h3m6 0h15M12 24h3m6 0h15M12 33h3m6 0h15" stroke="#c8cbd2" strokeWidth="2" strokeLinecap="round" />
+    <circle cx="13.5" cy="15" r="3" fill="#f3bd3e" /><circle cx="13.5" cy="24" r="3" fill="#4e9eff" /><circle cx="13.5" cy="33" r="3" fill="#64c77a" />
+  </svg>;
+}
+
 export function ProjectsDockIcon({
   size = 48,
   className = "",
@@ -305,6 +322,10 @@ export function RenderDockIcon({
       return <CalendarIcon size={size} className={className} />;
     case "calculator":
       return <CalculatorIcon size={size} className={className} />;
+    case "notes":
+      return <NotesIcon size={size} className={className} />;
+    case "reminders":
+      return <RemindersIcon size={size} className={className} />;
     case "settings":
       return <SettingsIcon size={size} className={className} />;
     case "trash":

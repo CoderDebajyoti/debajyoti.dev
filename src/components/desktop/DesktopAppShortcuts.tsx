@@ -12,7 +12,8 @@ type Shortcut = { id: string; app: string; space: number; position: Position };
 const key = "debajyoti_desktop_app_shortcuts";
 const changed = "portfolio-desktop-shortcuts-change";
 export const addDesktopAppEvent = "portfolio-add-desktop-app";
-const builtInApps = ["finder", "calendar", "calculator", "settings"];
+const builtInApps = ["finder", "calendar", "calculator", "notes", "reminders", "settings"];
+const builtInsVersionKey = "debajyoti_desktop_builtins_version";
 const empty = () => "[]";
 function snapshot() {
   try { return localStorage.getItem(key) ?? "[]"; } catch { return "[]"; }
@@ -45,11 +46,21 @@ export default function DesktopAppShortcuts() {
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
 
   useEffect(() => {
-    if (localStorage.getItem(key) !== null) return;
-    save(builtInApps.map((app, index) => ({
-      id: `shortcut-0-${app}`, app, space: 0,
-      position: { x: GRID_LEFT + index * 100, y: GRID_TOP },
-    })));
+    if (localStorage.getItem(builtInsVersionKey) === "2") return;
+    const existing = parse(snapshot());
+    if (existing.length === 0) {
+      save(builtInApps.map((app, index) => ({
+        id: `shortcut-0-${app}`, app, space: 0,
+        position: { x: GRID_LEFT + index * 100, y: GRID_TOP },
+      })));
+    } else if (existing.length === 4 && ["finder", "calendar", "calculator", "settings"].every((app) =>
+      existing.some((shortcut) => shortcut.space === 0 && shortcut.app === app))) {
+      save([...existing, ...["notes", "reminders"].map((app, index) => ({
+        id: `shortcut-0-${app}`, app, space: 0,
+        position: { x: GRID_LEFT + (index + 4) * 100, y: GRID_TOP },
+      }))]);
+    }
+    localStorage.setItem(builtInsVersionKey, "2");
   }, []);
 
   useEffect(() => {

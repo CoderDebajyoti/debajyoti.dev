@@ -12,6 +12,7 @@ type Shortcut = { id: string; app: string; space: number; position: Position };
 const key = "debajyoti_desktop_app_shortcuts";
 const changed = "portfolio-desktop-shortcuts-change";
 export const addDesktopAppEvent = "portfolio-add-desktop-app";
+const builtInApps = ["finder", "calendar", "calculator", "settings"];
 const empty = () => "[]";
 function snapshot() {
   try { return localStorage.getItem(key) ?? "[]"; } catch { return "[]"; }
@@ -42,6 +43,14 @@ export default function DesktopAppShortcuts() {
   const { layouts, sync, clear, move: moveOnGrid } = useDesktopGrid();
   const [selected, setSelected] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    if (localStorage.getItem(key) !== null) return;
+    save(builtInApps.map((app, index) => ({
+      id: `shortcut-0-${app}`, app, space: 0,
+      position: { x: GRID_LEFT + index * 100, y: GRID_TOP },
+    })));
+  }, []);
 
   useEffect(() => {
     sync("shortcuts", spaceId, parse(raw).filter((s) => s.space === spaceId)
